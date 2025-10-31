@@ -177,6 +177,9 @@ Once connected, you'll see the TickTick MCP server tools available in Claude, in
 | `get_tasks_due_in_days` | Get tasks due in exactly X days | `days` (0 = today, 1 = tomorrow, etc.) |
 | `get_tasks_due_this_week` | Get tasks due within the next 7 days | None |
 | `get_overdue_tasks` | Get all overdue tasks | None |
+| `get_overview_of_today` | Get organized overview of overdue and today's tasks (uses AppleScript) | None |
+
+**Note:** The `get_overview_of_today` tool uses AppleScript to provide a better organized view of tasks grouped by overdue and today, with priority sorting. This requires the TickTick macOS app to be installed and running.
 
 ### Getting Things Done (GTD) Framework
 | Tool | Description | Parameters |
@@ -203,6 +206,7 @@ Here are some example prompts to use with Claude after connecting the TickTick M
 - "What tasks do I have due today?"
 - "Show me everything that's overdue"
 - "Show me all tasks due this week"
+- "Give me an overview of today" (uses AppleScript for better grouping)
 - "Search for tasks about 'project alpha'"
 - "Show me all tasks with 'client' in the title or description"
 - "Show me all my high priority tasks"

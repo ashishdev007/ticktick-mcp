@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import logging
+import subprocess
 from datetime import datetime, timezone, date, timedelta
 from typing import Dict, List, Any, Optional
 from zoneinfo import ZoneInfo
@@ -1000,7 +1001,7 @@ async def create_subtask(
     
     # Validate priority
     if priority not in [0, 1, 3, 5]:
-        return "Invalid priority. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)."
+        return "Invalid priority. Must be 0 (None), 1: Low, 3: Medium, or 5 (High)."
     
     try:
         subtask = ticktick.create_subtask(
@@ -1018,6 +1019,126 @@ async def create_subtask(
     except Exception as e:
         logger.error(f"Error in create_subtask: {e}")
         return f"Error creating subtask: {str(e)}"
+
+# AppleScript-based tools
+
+@mcp.tool()
+async def get_overview_of_today() -> str:
+    """
+    Get an overview of today's tasks including overdue tasks using AppleScript.
+    This provides a better grouped view of tasks that need attention today.
+    
+    Note: This tool requires the TickTick macOS app to be installed and accessible.
+    """
+    try:
+        # Execute the AppleScript command
+        result = subprocess.run(
+            ['osascript', '-e', 'tell application "TickTick" to today tasks'],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        
+        if result.returncode != 0:
+            error_msg = result.stderr.strip()
+            if "Application isn't running" in error_msg or "Application can't be found" in error_msg:
+                return "Error: TickTick app is not running or not installed. Please make sure TickTick is installed and running on your Mac."
+            return f"Error executing AppleScript: {error_msg}"
+        
+        # Parse the JSON output
+        try:
+            data = json.loads(result.stdout.strip())
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse AppleScript output: {e}")
+            return f"Error parsing TickTick response. Output was: {result.stdout[:200]}"
+        
+        # Format the output
+        if not data:
+            return "No task groups found."
+        
+        output = "📅 Today's Overview\n"
+        output += "=" * 60 + "\n\n"
+        
+        total_tasks = 0
+        for group in data:
+            group_name = group.get('name', 'Unknown')
+            group_date = group.get('date')
+            tasks = group.get('tasks', [])
+            
+            # Count tasks
+            task_count = len(tasks)
+            total_tasks += task_count
+            
+            # Add group header
+            if group_name == "Overdue":
+                output += f"⚠️  {group_name} ({task_count} tasks)\n"
+            elif group_name == "Today":
+                output += f"📌 {group_name} ({task_count} tasks)\n"
+            else:
+                output += f"📋 {group_name} ({task_count} tasks)\n"
+            
+            output += "-" * 60 + "\n"
+            
+            if not tasks:
+                output += "  No tasks\n\n"
+                continue
+            
+            # Sort tasks by priority (high to low)
+            sorted_tasks = sorted(tasks, key=lambda t: t.get('priority', 0), reverse=True)
+            
+            for i, task in enumerate(sorted_tasks, 1):
+                title = task.get('title', 'Untitled')
+                priority = task.get('priority', 0)
+                project_id = task.get('projectId', '')
+                task_id = task.get('id', '')
+                start_date = task.get('startDate', '')
+                due_date = task.get('dueDate', '')
+                
+                # Priority symbol
+                priority_symbol = ""
+                if priority == 5:
+                    priority_symbol = "🔴 "
+                elif priority == 3:
+                    priority_symbol = "🟡 "
+                elif priority == 1:
+                    priority_symbol = "🔵 "
+                
+                # Format task line
+                output += f"  {i}. {priority_symbol}{title}\n"
+                
+                # Add metadata
+                if project_id and project_id != f"inbox{task.get('creator', '')}":
+                    output += f"     Project: {project_id}\n"
+                
+                if start_date:
+                    try:
+                        # Try to format the date nicely
+                        dt = datetime.fromisoformat(start_date.replace('Z', '+00:00'))
+                        formatted_date = dt.strftime('%b %d, %I:%M %p')
+                        output += f"     Start: {formatted_date}\n"
+                    except:
+                        output += f"     Start: {start_date}\n"
+                
+                if task_id:
+                    output += f"     ID: {task_id}\n"
+                
+                output += "\n"
+            
+            output += "\n"
+        
+        # Add summary
+        output += "=" * 60 + "\n"
+        output += f"Total tasks requiring attention: {total_tasks}\n"
+        
+        return output
+        
+    except subprocess.TimeoutExpired:
+        return "Error: AppleScript command timed out. TickTick app may not be responding."
+    except FileNotFoundError:
+        return "Error: osascript command not found. This tool only works on macOS."
+    except Exception as e:
+        logger.error(f"Error in get_overview_of_today: {e}")
+        return f"Error getting today's overview: {str(e)}"
 
 def main():
     """Main entry point for the MCP server."""
