@@ -58,6 +58,50 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for Ti
    ```
    This will verify that your TickTick credentials are working correctly.
 
+## Authentication with Google Calendar (Optional)
+
+The `get_overview_of_today` tool integrates with Google Calendar to show your calendar events alongside TickTick tasks. To enable this feature:
+
+### 1. Create Google Cloud Project and Enable Calendar API
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select an existing one
+3. Enable the Google Calendar API:
+   - Go to **APIs & Services** > **Library**
+   - Search for "Google Calendar API"
+   - Click **Enable**
+
+### 2. Create OAuth 2.0 Credentials
+
+1. Go to **APIs & Services** > **Credentials**
+2. Click **Create Credentials** > **OAuth client ID**
+3. If prompted, configure the OAuth consent screen:
+   - User Type: **External** (or **Internal** if using Google Workspace)
+   - Add your email as a test user
+   - Scopes: Add `../auth/calendar.readonly`
+4. Application type: **Desktop app**
+5. Download the credentials JSON file
+6. Rename it to `credentials.json` and place it in your project root directory
+
+### 3. First-Time Authentication
+
+When you first use the `get_overview_of_today` tool:
+1. A browser window will open automatically
+2. Sign in with your Google account (ashish.dev@salesforce.com)
+3. Grant permission to access your calendar
+4. The tool will save a `token.json` file for future use
+
+### 4. Environment Variables (Optional)
+
+You can customize the credentials and token paths in your `.env` file:
+
+```env
+GOOGLE_CALENDAR_CREDENTIALS_PATH=/path/to/credentials.json
+GOOGLE_CALENDAR_TOKEN_PATH=/path/to/token.json
+```
+
+**Note:** If Google Calendar authentication is not set up, the `get_overview_of_today` tool will still work but will only show TickTick tasks without calendar events.
+
 ## Authentication with TickTick
 
 This server uses OAuth2 to authenticate with TickTick. The setup process is straightforward:
@@ -177,9 +221,9 @@ Once connected, you'll see the TickTick MCP server tools available in Claude, in
 | `get_tasks_due_in_days` | Get tasks due in exactly X days | `days` (0 = today, 1 = tomorrow, etc.) |
 | `get_tasks_due_this_week` | Get tasks due within the next 7 days | None |
 | `get_overdue_tasks` | Get all overdue tasks | None |
-| `get_overview_of_today` | Get organized overview of overdue and today's tasks (uses AppleScript) | None |
+| `get_overview_of_today` | Get organized overview of overdue/today's tasks and calendar events | None |
 
-**Note:** The `get_overview_of_today` tool uses AppleScript to provide a better organized view of tasks grouped by overdue and today, with priority sorting. This requires the TickTick macOS app to be installed and running.
+**Note:** The `get_overview_of_today` tool uses AppleScript for TickTick tasks and Google Calendar API for calendar events. It provides a better organized view of tasks grouped by overdue and today, with priority sorting, plus calendar events from your Google Calendar. This requires the TickTick macOS app to be installed and running. Google Calendar integration is optional - see Google Calendar authentication section above.
 
 ### Getting Things Done (GTD) Framework
 | Tool | Description | Parameters |

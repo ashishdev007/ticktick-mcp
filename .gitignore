@@ -17,6 +17,10 @@ env/
 # Environment variables (contains sensitive API keys)
 .env
 
+# Google Calendar API credentials (contains sensitive OAuth tokens)
+credentials.json
+token.json
+
 # IDE specific files
 .idea/
 .vscode/
