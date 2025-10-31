@@ -4,6 +4,7 @@ import os
 import logging
 from datetime import datetime, timezone, date, timedelta
 from typing import Dict, List, Any, Optional
+from zoneinfo import ZoneInfo
 
 from mcp.server.fastmcp import FastMCP
 from dotenv import load_dotenv
@@ -20,11 +21,30 @@ mcp = FastMCP("ticktick")
 # Create TickTick client
 ticktick = None
 
+# Timezone configuration
+USER_TIMEZONE = None
+
 def initialize_client():
-    global ticktick
+    global ticktick, USER_TIMEZONE
     try:
         # Check if .env file exists with access token
         load_dotenv()
+        
+        # Initialize timezone
+        tz_name = os.getenv("TICKTICK_TIMEZONE", "").strip()
+        if tz_name:
+            try:
+                USER_TIMEZONE = ZoneInfo(tz_name)
+                logger.info(f"Using timezone: {tz_name}")
+            except Exception as e:
+                logger.warning(f"Invalid timezone '{tz_name}' in TICKTICK_TIMEZONE, using system local timezone. Error: {e}")
+                USER_TIMEZONE = None
+        
+        if USER_TIMEZONE is None:
+            # Use system's local timezone
+            import time
+            local_tz_name = time.tzname[time.daylight]
+            logger.info(f"Using system local timezone (detected offset, but using datetime.now() without tzinfo for local time)")
         
         # Check if we have valid credentials
         if os.getenv("TICKTICK_ACCESS_TOKEN") is None:
@@ -47,6 +67,18 @@ def initialize_client():
     except Exception as e:
         logger.error(f"Failed to initialize TickTick client: {e}")
         return False
+
+def get_now_in_user_timezone() -> datetime:
+    """Get current datetime in user's configured timezone."""
+    if USER_TIMEZONE:
+        return datetime.now(USER_TIMEZONE)
+    else:
+        # Use local system timezone
+        return datetime.now()
+
+def get_today_in_user_timezone() -> date:
+    """Get today's date in user's configured timezone."""
+    return get_now_in_user_timezone().date()
 
 # Format a task object from TickTick for better display
 def format_task(task: Dict) -> str:
@@ -437,39 +469,45 @@ async def delete_project(project_id: str) -> str:
 PRIORITY_MAP = {0: "None", 1: "Low", 3: "Medium", 5: "High"}
 
 def _is_task_due_today(task: Dict[str, Any]) -> bool:
-    """Check if a task is due today."""
+    """Check if a task is due today in user's timezone."""
     due_date = task.get('dueDate')
     if not due_date:
         return False
     
     try:
         task_due_date = datetime.strptime(due_date, "%Y-%m-%dT%H:%M:%S.%f%z").date()
-        today_date = datetime.now(timezone.utc).date()
+        today_date = get_today_in_user_timezone()
         return task_due_date == today_date
     except (ValueError, TypeError):
         return False
 
 def _is_task_overdue(task: Dict[str, Any]) -> bool:
-    """Check if a task is overdue."""
+    """Check if a task is overdue in user's timezone."""
     due_date = task.get('dueDate')
     if not due_date:
         return False
     
     try:
         task_due = datetime.strptime(due_date, "%Y-%m-%dT%H:%M:%S.%f%z")
-        return task_due < datetime.now(timezone.utc)
+        now = get_now_in_user_timezone()
+        # Make sure both datetimes are timezone-aware for comparison
+        if now.tzinfo is None:
+            # If now is naive, compare dates only
+            return task_due.date() < now.date()
+        else:
+            return task_due < now
     except (ValueError, TypeError):
         return False
 
 def _is_task_due_in_days(task: Dict[str, Any], days: int) -> bool:
-    """Check if a task is due in exactly X days."""
+    """Check if a task is due in exactly X days in user's timezone."""
     due_date = task.get('dueDate')
     if not due_date:
         return False
     
     try:
         task_due_date = datetime.strptime(due_date, "%Y-%m-%dT%H:%M:%S.%f%z").date()
-        target_date = (datetime.now(timezone.utc) + timedelta(days=days)).date()
+        target_date = (get_now_in_user_timezone() + timedelta(days=days)).date()
         return task_due_date == target_date
     except (ValueError, TypeError):
         return False
@@ -743,7 +781,7 @@ async def get_tasks_due_this_week() -> str:
             
             try:
                 task_due_date = datetime.strptime(due_date, "%Y-%m-%dT%H:%M:%S.%f%z").date()
-                today = datetime.now(timezone.utc).date()
+                today = get_today_in_user_timezone()
                 week_from_today = today + timedelta(days=7)
                 return today <= task_due_date <= week_from_today
             except (ValueError, TypeError):

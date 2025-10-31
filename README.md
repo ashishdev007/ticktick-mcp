@@ -15,7 +15,6 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for Ti
 ## Prerequisites
 
 - Python 3.10 or higher
-- [uv](https://github.com/astral-sh/uv) - Fast Python package installer and resolver
 - TickTick account with API access
 - TickTick API credentials (Client ID, Client Secret, Access Token)
 
@@ -27,13 +26,10 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for Ti
    cd ticktick-mcp
    ```
 
-2. **Install with uv**:
+2. **Install with pip3**:
    ```bash
-   # Install uv if you don't have it already
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-
    # Create a virtual environment
-   uv venv
+   python3 -m venv .venv
 
    # Activate the virtual environment
    # On macOS/Linux:
@@ -42,13 +38,13 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for Ti
    .venv\Scripts\activate
 
    # Install the package
-   uv pip install -e .
+   pip3 install -e .
    ```
 
 3. **Authenticate with TickTick**:
    ```bash
    # Run the authentication flow
-   uv run -m ticktick_mcp.cli auth
+   python3 -m ticktick_mcp.cli auth
    ```
 
    This will:
@@ -58,7 +54,7 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for Ti
 
 4. **Test your configuration**:
    ```bash
-   uv run test_server.py
+   python3 test_server.py
    ```
    This will verify that your TickTick credentials are working correctly.
 
@@ -72,7 +68,7 @@ This server uses OAuth2 to authenticate with TickTick. The setup process is stra
 
 2. Run the authentication command:
    ```bash
-   uv run -m ticktick_mcp.cli auth
+   python3 -m ticktick_mcp.cli auth
    ```
 
 3. Follow the prompts to enter your Client ID and Client Secret
@@ -82,6 +78,23 @@ This server uses OAuth2 to authenticate with TickTick. The setup process is stra
 5. After authorizing, you'll be redirected back to the application, and your access tokens will be automatically saved to the `.env` file
 
 The server handles token refresh automatically, so you won't need to reauthenticate unless you revoke access or delete your `.env` file.
+
+### Timezone Configuration
+
+By default, the server uses your system's local timezone for date comparisons (e.g., determining which tasks are due today, overdue, etc.). If you want to specify a different timezone, you can add the `TICKTICK_TIMEZONE` environment variable to your `.env` file:
+
+```env
+TICKTICK_TIMEZONE=America/New_York  # For EST/EDT
+```
+
+Valid timezone values follow the [IANA timezone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) format. Examples:
+- `America/New_York` - Eastern Time (EST/EDT)
+- `America/Chicago` - Central Time (CST/CDT)
+- `America/Los_Angeles` - Pacific Time (PST/PDT)
+- `Europe/London` - British Time (GMT/BST)
+- `Asia/Tokyo` - Japan Standard Time (JST)
+
+If the `TICKTICK_TIMEZONE` variable is not set or is invalid, the server will use your system's local timezone.
 
 ## Authentication with Dida365
 
@@ -120,12 +133,13 @@ The server handles token refresh automatically, so you won't need to reauthentic
    {
       "mcpServers": {
          "ticktick": {
-            "command": "<absolute path to uv>",
-            "args": ["run", "--directory", "<absolute path to ticktick-mcp directory>", "-m", "ticktick_mcp.cli", "run"]
+            "command": "<absolute path to python from your virtual environment>",
+            "args": ["-m", "ticktick_mcp.cli", "run"]
          }
       }
    }
    ```
+   **Note**: For the `command`, you need to provide the full, absolute path to the Python interpreter inside your `.venv` directory (e.g., `/path/to/ticktick-mcp/.venv/bin/python`). For this to work correctly, you may need to launch the Claude for Desktop application from your `ticktick-mcp` project directory.
 
 4. Restart Claude for Desktop
 
