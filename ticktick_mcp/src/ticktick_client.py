@@ -251,7 +251,7 @@ class TickTickClient:
     
     def update_task(self, task_id: str, project_id: str, title: str = None, 
                    content: str = None, priority: int = None, 
-                   start_date: str = None, due_date: str = None) -> Dict:
+                   start_date: str = None, due_date: str = None, time_zone: str = None) -> Dict:
         """Updates an existing task."""
         data = {
             "id": task_id,
@@ -268,6 +268,8 @@ class TickTickClient:
             data["startDate"] = start_date
         if due_date:
             data["dueDate"] = due_date
+        if time_zone:
+            data["timeZone"] = time_zone
             
         return self._make_request("POST", f"/task/{task_id}", data)
     

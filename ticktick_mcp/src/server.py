@@ -87,41 +87,41 @@ def get_today_in_user_timezone() -> date:
 
 # Format a task object from TickTick for better display
 def format_task(task: Dict) -> str:
-    """Format a task into a human-readable string."""
-    formatted = f"ID: {task.get('id', 'No ID')}\n"
-    formatted += f"Title: {task.get('title', 'No title')}\n"
-    
-    # Add project ID
-    formatted += f"Project ID: {task.get('projectId', 'None')}\n"
-    
-    # Add dates if available
-    if task.get('startDate'):
-        formatted += f"Start Date: {task.get('startDate')}\n"
-    if task.get('dueDate'):
-        formatted += f"Due Date: {task.get('dueDate')}\n"
-    
-    # Add priority if available
+    """Formats a task dictionary into a readable string."""
+    task_id = task.get('id', 'N/A')
+    title = task.get('title', 'N/A')
+    project_id = task.get('projectId', 'N/A')
+
+    start_date_str = task.get('startDate')
+    due_date_str = task.get('dueDate')
+
+    start_date = "Not set"
+    if start_date_str:
+        try:
+            start_date = datetime.fromisoformat(start_date_str.replace("Z", "+00:00")).strftime('%b %d, %I:%M %p')
+        except ValueError:
+            start_date = "Invalid date format"
+
+    due_date = "Not set"
+    if due_date_str:
+        try:
+            due_date = datetime.fromisoformat(due_date_str.replace("Z", "+00:00")).strftime('%b %d, %I:%M %p')
+        except ValueError:
+            due_date = "Invalid date format"
+
     priority_map = {0: "None", 1: "Low", 3: "Medium", 5: "High"}
-    priority = task.get('priority', 0)
-    formatted += f"Priority: {priority_map.get(priority, str(priority))}\n"
+    priority = priority_map.get(task.get('priority'), "Unknown")
     
-    # Add status if available
-    status = "Completed" if task.get('status') == 2 else "Active"
-    formatted += f"Status: {status}\n"
-    
-    # Add content if available
-    if task.get('content'):
-        formatted += f"\nContent:\n{task.get('content')}\n"
-    
-    # Add subtasks if available
-    items = task.get('items', [])
-    if items:
-        formatted += f"\nSubtasks ({len(items)}):\n"
-        for i, item in enumerate(items, 1):
-            status = "✓" if item.get('status') == 1 else "□"
-            formatted += f"{i}. [{status}] {item.get('title', 'No title')}\n"
-    
-    return formatted
+    status_map = {0: "Active", 1: "Completed"}
+    status = status_map.get(task.get('status'), "Unknown")
+
+    return (f"ID: {task_id}\n"
+            f"Title: {title}\n"
+            f"Project ID: {project_id}\n"
+            f"Start Date: {start_date}\n"
+            f"Due Date: {due_date}\n"
+            f"Priority: {priority}\n"
+            f"Status: {status}")
 
 # Format a project object from TickTick for better display
 def format_project(project: Dict) -> str:
@@ -311,7 +311,8 @@ async def update_task(
     content: str = None,
     start_date: str = None,
     due_date: str = None,
-    priority: int = None
+    priority: int = None,
+    time_zone: str = "America/Los_Angeles"
 ) -> str:
     """
     Update an existing task in TickTick.
@@ -350,7 +351,8 @@ async def update_task(
             content=content,
             start_date=start_date,
             due_date=due_date,
-            priority=priority
+            priority=priority,
+            time_zone=time_zone
         )
         
         if 'error' in task:
