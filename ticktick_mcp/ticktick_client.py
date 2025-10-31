@@ -7,6 +7,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from typing import Dict, List, Any, Optional, Tuple
 
+from .models.task import Task
+
 # Set up logging
 logger = logging.getLogger(__name__)
 
@@ -190,8 +192,19 @@ class TickTickClient:
         return self._make_request("GET", f"/project/{project_id}")
     
     def get_project_with_data(self, project_id: str) -> Dict:
-        """Gets project with tasks and columns."""
-        return self._make_request("GET", f"/project/{project_id}/data")
+        """
+        Gets project with tasks and columns.
+
+        Returns:
+            Dictionary containing project data with tasks converted to Task objects
+        """
+        project_data = self._make_request("GET", f"/project/{project_id}/data")
+
+        # Convert task dictionaries to Task objects
+        if 'tasks' in project_data and isinstance(project_data['tasks'], list):
+            project_data['tasks'] = [Task.from_dict(task_dict) for task_dict in project_data['tasks']]
+
+        return project_data
     
     def create_project(self, name: str, color: str = "#F18181", view_mode: str = "list", kind: str = "TASK") -> Dict:
         """Creates a new project."""

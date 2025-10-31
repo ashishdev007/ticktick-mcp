@@ -1,6 +1,8 @@
 from datetime import datetime, date, timezone
 from typing import Dict, Optional
 
+from .models.task import Task
+
 def get_now_in_user_timezone() -> datetime:
     """Get current datetime in user's configured timezone."""
     # Import dynamically to get the initialized value
@@ -42,30 +44,6 @@ def format_date_for_display(date_str: Optional[str], format_str: str = '%b %d, %
     except (ValueError, TypeError):
         return "Invalid date format"
 
-def format_task(task: Dict) -> str:
-    """Formats a task dictionary into a readable string."""
-    task_id = task.get('id', 'N/A')
-    title = task.get('title', 'N/A')
-    project_id = task.get('projectId', 'N/A')
-
-    start_date = format_date_for_display(task.get('startDate'))
-    due_date = format_date_for_display(task.get('dueDate'))
-    completed_time = format_date_for_display(task.get('completedTime'))
-
-    priority_map = {0: "None", 1: "Low", 3: "Medium", 5: "High"}
-    priority = priority_map.get(task.get('priority'), "Unknown")
-
-    status_map = {0: "Active", 1: "Completed"}
-    status = status_map.get(task.get('status'), "Unknown")
-
-    return (f"ID: {task_id}\n"
-            f"Title: {title}\n"
-            f"Project ID: {project_id}\n"
-            f"Start Date: {start_date}\n"
-            f"Due Date: {due_date}\n"
-            f"Completed: {completed_time}\n"
-            f"Priority: {priority}\n"
-            f"Status: {status}")
 
 def format_project(project: Dict) -> str:
     """Format a project into a human-readable string."""

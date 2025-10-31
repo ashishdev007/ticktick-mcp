@@ -12,7 +12,8 @@ from dotenv import load_dotenv
 from ..app import mcp
 from ..ticktick_client import TickTickClient
 from ..google_calendar_client import GoogleCalendarClient
-from ..utils import format_task, format_project, get_now_in_user_timezone, get_today_in_user_timezone
+from ..utils import format_project, get_now_in_user_timezone, get_today_in_user_timezone
+from ..models.task import Task
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -137,28 +138,6 @@ def _is_task_due_in_days(task: Dict[str, Any], days: int) -> bool:
     target_date = (get_now_in_user_timezone() + timedelta(days=days)).date()
     return task_due_date == target_date
 
-def _task_matches_search(task: Dict[str, Any], search_term: str) -> bool:
-    """Check if a task matches the search term (case-insensitive)."""
-    search_term = search_term.lower()
-
-    # Search in title
-    title = task.get('title', '').lower()
-    if search_term in title:
-        return True
-
-    # Search in content
-    content = task.get('content', '').lower()
-    if search_term in content:
-        return True
-
-    # Search in subtasks
-    items = task.get('items', [])
-    for item in items:
-        item_title = item.get('title', '').lower()
-        if search_term in item_title:
-            return True
-
-    return False
 
 def _validate_task_data(task_data: Dict[str, Any], task_index: int) -> Optional[str]:
     """
@@ -230,7 +209,7 @@ def _get_project_tasks_by_filter(projects: List[Dict], filter_func, filter_name:
 
     Args:
         projects: List of project dictionaries
-        filter_func: Function that takes a task and returns True if it matches the filter
+        filter_func: Function that takes a Task object and returns True if it matches the filter
         filter_name: Name of the filter for output formatting
 
     Returns:
@@ -261,7 +240,7 @@ def _get_project_tasks_by_filter(projects: List[Dict], filter_func, filter_name:
         result += f"With {len(filtered_tasks)} tasks that are to be '{filter_name}' in this project :\n"
 
         for t, task in filtered_tasks:
-            result += f"Task {t}:\n{format_task(task)}\n"
+            result += f"Task {t}:\n{str(task)}\n"
 
         result += "\n\n"
 
@@ -338,7 +317,7 @@ async def get_project_tasks(project_id: str) -> str:
 
         result = f"Found {len(tasks)} tasks in project '{project_data.get('project', {}).get('name', project_id)}':\n\n"
         for i, task in enumerate(tasks, 1):
-            result += f"Task {i}:\n" + format_task(task) + "\n"
+            result += f"Task {i}:\n" + str(task) + "\n"
 
         return result
     except Exception as e:
@@ -363,7 +342,7 @@ async def get_task(project_id: str, task_id: str) -> str:
         if 'error' in task:
             return f"Error fetching task: {task['error']}"
 
-        return format_task(task)
+        return str(task)
     except Exception as e:
         logger.error(f"Error in get_task: {e}")
         return f"Error retrieving task: {str(e)}"
@@ -425,7 +404,7 @@ async def create_task(
         if 'error' in task:
             return f"Error creating task: {task['error']}"
 
-        return f"Task created successfully:\n\n" + format_task(task)
+        return f"Task created successfully:\n\n" + str(task)
     except Exception as e:
         logger.error(f"Error in create_task: {e}")
         return f"Error creating task: {str(e)}"
@@ -507,7 +486,7 @@ async def update_task(
         if 'error' in task:
             return f"Error updating task: {task['error']}"
 
-        return f"Task updated successfully:\n\n" + format_task(task)
+        return f"Task updated successfully:\n\n" + str(task)
     except Exception as e:
         logger.error(f"Error in update_task: {e}")
         return f"Error updating task: {str(e)}"
@@ -794,12 +773,13 @@ async def get_tasks_due_this_week() -> str:
         return f"Error retrieving projects: {str(e)}"
 
 @mcp.tool()
-async def search_tasks(search_term: str) -> str:
+async def search_tasks(search_term: str, include_completed: bool = False) -> str:
     """
     Search for tasks in TickTick by title, content, or subtask titles. Ignores closed projects.
 
     Args:
         search_term: Text to search for (case-insensitive)
+        include_completed: Whether to include completed tasks in the search (default: False)
     """
     if not ticktick:
         if not initialize_client():
@@ -813,8 +793,11 @@ async def search_tasks(search_term: str) -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def search_filter(task: Dict[str, Any]) -> bool:
-            return _task_matches_search(task, search_term)
+        def search_filter(task: Task) -> bool:
+            # Filter out completed tasks if not requested
+            if not include_completed and task.status == 2:  # 2 = completed
+                return False
+            return task.matches_search(search_term)
 
         return _get_project_tasks_by_filter(projects, search_filter, f"matching '{search_term}'")
 
@@ -1012,7 +995,7 @@ async def create_subtask(
         if 'error' in subtask:
             return f"Error creating subtask: {subtask['error']}"
 
-        return f"Subtask created successfully:\n\n" + format_task(subtask)
+        return f"Subtask created successfully:\n\n" + str(subtask)
     except Exception as e:
         logger.error(f"Error in create_subtask: {e}")
         return f"Error creating subtask: {str(e)}"

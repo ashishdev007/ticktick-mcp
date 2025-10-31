@@ -7,7 +7,7 @@ from typing import Dict, List, Any
 from ..app import mcp
 from ..ticktick_client import TickTickClient
 from ..google_calendar_client import GoogleCalendarClient
-from ..utils import format_task, format_project, get_now_in_user_timezone, get_today_in_user_timezone, format_date_for_display
+from ..utils import format_project, get_now_in_user_timezone, get_today_in_user_timezone, format_date_for_display
 from .ticktick import _is_task_overdue, _is_task_due_today, initialize_client as init_ticktick
 from . import ticktick as ticktick_api
 
