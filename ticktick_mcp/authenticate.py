@@ -11,7 +11,10 @@ import os
 import logging
 from typing import Optional
 from pathlib import Path
-from .src.auth import TickTickAuth
+import webbrowser
+from dotenv import load_dotenv
+
+from .auth import TickTickAuth
 
 def main() -> int:
     """Run the authentication flow."""

@@ -251,7 +251,8 @@ class TickTickClient:
     
     def update_task(self, task_id: str, project_id: str, title: str = None, 
                    content: str = None, priority: int = None, 
-                   start_date: str = None, due_date: str = None, time_zone: str = None) -> Dict:
+                   start_date: str = None, due_date: str = None, time_zone: str = None,
+                   is_all_day: bool = None, reminders: List[str] = None, repeat_flag: str = None) -> Dict:
         """Updates an existing task."""
         data = {
             "id": task_id,
@@ -270,6 +271,12 @@ class TickTickClient:
             data["dueDate"] = due_date
         if time_zone:
             data["timeZone"] = time_zone
+        if is_all_day is not None:
+            data["isAllDay"] = is_all_day
+        if reminders is not None:
+            data["reminders"] = reminders
+        if repeat_flag is not None:
+            data["repeatFlag"] = repeat_flag
             
         return self._make_request("POST", f"/task/{task_id}", data)
     

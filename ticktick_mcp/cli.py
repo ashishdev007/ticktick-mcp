@@ -9,9 +9,11 @@ import argparse
 import logging
 from pathlib import Path
 from dotenv import load_dotenv
+import typer
+from typing_extensions import Annotated
 
-from .src.server import main as server_main
 from .authenticate import main as auth_main
+from .server import main as server_main
 
 
 def check_auth_setup() -> bool:

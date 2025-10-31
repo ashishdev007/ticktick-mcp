@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 from dotenv import load_dotenv
-from ticktick_mcp.src.ticktick_client import TickTickClient
+from ticktick_mcp.ticktick_client import TickTickClient
 from ticktick_mcp.authenticate import main as auth_main
 
 def test_ticktick_connection():

@@ -28,8 +28,8 @@ class GoogleCalendarClient:
             credentials_path: Path to credentials.json file from Google Cloud Console
             token_path: Path to store the token.json file
         """
-        # Get project root directory (two levels up from this file)
-        project_root = Path(__file__).parent.parent.parent
+        # Get project root directory (one level up from this file's parent)
+        project_root = Path(__file__).parent.parent
         
         # Use absolute paths relative to project root
         default_creds = str(project_root / 'credentials.json')
