@@ -251,17 +251,24 @@ class TickTickClient:
         """Gets a specific task by project ID and task ID."""
         return self._make_request("GET", f"/project/{project_id}/task/{task_id}")
     
-    def create_task(self, title: str, project_id: str, content: str = None, 
-                   start_date: str = None, due_date: str = None, 
+    def create_task(self, title: str, project_id: str, content: str = None,
+                   desc: str = None, kind: str = 'TEXT', items: List[Dict] = None,
+                   start_date: str = None, due_date: str = None,
                    priority: int = 0, is_all_day: bool = False) -> Dict:
         """Creates a new task."""
         data = {
             "title": title,
             "projectId": project_id
         }
-        
+
         if content:
             data["content"] = content
+        if desc:
+            data["desc"] = desc
+        if kind:
+            data["kind"] = kind
+        if items:
+            data["items"] = items
         if start_date:
             data["startDate"] = start_date
         if due_date:
@@ -270,39 +277,58 @@ class TickTickClient:
             data["priority"] = priority
         if is_all_day is not None:
             data["isAllDay"] = is_all_day
-            
+
         return self._make_request("POST", "/task", data)
     
-    def update_task(self, task_id: str, project_id: str, title: str = None, 
-                   content: str = None, priority: int = None, 
-                   start_date: str = None, due_date: str = None, time_zone: str = None,
-                   is_all_day: bool = None, reminders: List[str] = None, repeat_flag: str = None) -> Dict:
-        """Updates an existing task."""
-        data = {
+    def update_task(self, task_id: str, project_id: str, title: str = None,
+                    content: str = None, desc: str = None, kind: str = None, items: List[Dict] = None,
+                    is_all_day: bool = None, start_date: str = None, due_date: str = None,
+                    time_zone: str = None, reminders: list = None,
+                    repeat_flag: str = None, priority: int = None) -> dict:
+        """
+        Updates a task with new data.
+
+        Args:
+            task_id: The ID of the task to update.
+            project_id: The ID of the project containing the task.
+            title: The new title for the task.
+            content: The new content (description) for the task.
+            desc: The new description for the task.
+            is_all_day: Whether the task is an all-day event.
+            start_date: The new start date in ISO format.
+            due_date: The new due date in ISO format.
+        """
+        payload = {
             "id": task_id,
             "projectId": project_id
         }
         
-        if title:
-            data["title"] = title
-        if content:
-            data["content"] = content
-        if priority is not None:
-            data["priority"] = priority
-        if start_date:
-            data["startDate"] = start_date
-        if due_date:
-            data["dueDate"] = due_date
-        if time_zone:
-            data["timeZone"] = time_zone
+        if title is not None:
+            payload['title'] = title
+        if content is not None:
+            payload['content'] = content
+        if desc is not None:
+            payload['desc'] = desc
+        if kind is not None:
+            payload['kind'] = kind
+        if items is not None:
+            payload['items'] = items
         if is_all_day is not None:
-            data["isAllDay"] = is_all_day
+            payload['isAllDay'] = is_all_day
+        if start_date is not None:
+            payload['startDate'] = start_date
+        if due_date is not None:
+            payload['dueDate'] = due_date
+        if time_zone is not None:
+            payload['timeZone'] = time_zone
         if reminders is not None:
-            data["reminders"] = reminders
+            payload['reminders'] = reminders
         if repeat_flag is not None:
-            data["repeatFlag"] = repeat_flag
+            payload['repeatFlag'] = repeat_flag
+        if priority is not None:
+            payload['priority'] = priority
             
-        return self._make_request("POST", f"/task/{task_id}", data)
+        return self._make_request("POST", f"/task/{task_id}", payload)
     
     def complete_task(self, project_id: str, task_id: str) -> Dict:
         """Marks a task as complete."""

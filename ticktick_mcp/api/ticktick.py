@@ -349,7 +349,9 @@ async def get_task(project_id: str, task_id: str) -> str:
 async def create_task(
     title: str,
     project_id: str,
-    content: str = None,
+    description: str = None,
+    kind: str = 'TEXT',
+    checklist_items: List[str] = None,
     start_date: str = None,
     due_date: str = None,
     priority: int = 0
@@ -360,7 +362,9 @@ async def create_task(
     Args:
         title: Task title
         project_id: ID of the project to add the task to
-        content: Task description/content (optional)
+        description: Task description (optional). For TEXT tasks, this is stored as content. For CHECKLIST tasks, this is stored as desc.
+        kind: Task kind - either 'TEXT' or 'CHECKLIST' (optional, defaults to 'TEXT')
+        checklist_items: List of checklist item titles (optional, only used for CHECKLIST tasks)
         start_date: Start date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
         due_date: Due date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
         priority: Priority level (0: None, 1: Low, 3: Medium, 5: High) (optional)
@@ -372,6 +376,10 @@ async def create_task(
     # Validate priority
     if priority not in [0, 1, 3, 5]:
         return "Invalid priority. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)."
+
+    # Validate kind
+    if kind not in ['TEXT', 'CHECKLIST']:
+        return "Invalid kind. Must be 'TEXT' or 'CHECKLIST'."
 
     try:
         # Parse and convert dates to UTC if provided
@@ -390,10 +398,28 @@ async def create_task(
             except ValueError as e:
                 return str(e)
 
+        # Prepare task parameters based on kind
+        content_param = None
+        desc_param = None
+        items_param = None
+
+        if description:
+            if kind == 'CHECKLIST':
+                desc_param = description
+            else:
+                content_param = description
+
+        if checklist_items and kind == 'CHECKLIST':
+            # Convert checklist items to the format expected by the API
+            items_param = [{"title": item, "status": 0} for item in checklist_items]
+
         task = ticktick.create_task(
             title=title,
             project_id=project_id,
-            content=content,
+            content=content_param,
+            desc=desc_param,
+            kind=kind,
+            items=items_param,
             start_date=converted_start_date,
             due_date=converted_due_date,
             priority=priority
@@ -412,7 +438,9 @@ async def update_task(
     task_id: str,
     project_id: str,
     title: str = None,
-    content: str = None,
+    description: str = None,
+    kind: str = None,
+    checklist_items: List[str] = None,
     start_date: str = None,
     due_date: str = None,
     priority: int = None,
@@ -428,7 +456,9 @@ async def update_task(
         task_id: ID of the task to update
         project_id: ID of the project the task belongs to
         title: New task title (optional)
-        content: New task description/content (optional)
+        description: New task description (optional). For TEXT tasks, this updates content. For CHECKLIST tasks, this updates desc.
+        kind: New task kind - either 'TEXT' or 'CHECKLIST' (optional)
+        checklist_items: New list of checklist item titles (optional, replaces entire checklist for CHECKLIST tasks)
         start_date: New start date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
         due_date: New due date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
         priority: New priority level (0: None, 1: Low, 3: Medium, 5: High) (optional)
@@ -444,6 +474,10 @@ async def update_task(
     # Validate priority if provided
     if priority is not None and priority not in [0, 1, 3, 5]:
         return "Invalid priority. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)."
+
+    # Validate kind if provided
+    if kind is not None and kind not in ['TEXT', 'CHECKLIST']:
+        return "Invalid kind. Must be 'TEXT' or 'CHECKLIST'."
 
     try:
         # Parse and convert dates to UTC if provided
@@ -467,11 +501,38 @@ async def update_task(
         if task_timezone is None and USER_TIMEZONE:
             task_timezone = str(USER_TIMEZONE)
 
+        # Prepare update parameters
+        content_param = None
+        desc_param = None
+        items_param = None
+
+        # For description updates, we need to know the current task kind
+        # If kind is being updated, use that; otherwise get current task
+        current_kind = kind
+        if current_kind is None and description:
+            # Get current task to determine its kind
+            current_task = ticktick.get_task(project_id, task_id)
+            if 'error' not in current_task:
+                current_kind = current_task.get('kind', 'TEXT')
+
+        if description:
+            if current_kind == 'CHECKLIST':
+                desc_param = description
+            else:
+                content_param = description
+
+        if checklist_items is not None:
+            # Convert checklist items to the format expected by the API
+            items_param = [{"title": item, "status": 0} for item in checklist_items]
+
         task = ticktick.update_task(
             task_id=task_id,
             project_id=project_id,
             title=title,
-            content=content,
+            content=content_param,
+            desc=desc_param,
+            kind=kind,
+            items=items_param,
             start_date=converted_start_date,
             due_date=converted_due_date,
             priority=priority,

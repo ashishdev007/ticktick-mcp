@@ -5,6 +5,6 @@ This package contains all data model classes, with each model in its own file.
 """
 
 from .task import Task
-from .subtask import SubTask
+from .checklist_item import ChecklistItem
 
-__all__ = ['Task', 'SubTask']
+__all__ = ['Task', 'ChecklistItem']

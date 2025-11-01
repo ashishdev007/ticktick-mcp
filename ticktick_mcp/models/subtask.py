@@ -1,12 +1,12 @@
 """
-SubTask model for TickTick MCP server.
+ChecklistItem model for TickTick MCP server.
 """
 from dataclasses import dataclass
 from typing import Dict, Any
 
 
 @dataclass
-class SubTask:
+class ChecklistItem:
     """
     Represents a TickTick subtask, referred to as ChecklistItem in the API docs.
 
@@ -18,15 +18,15 @@ class SubTask:
     sortOrder: int = 0
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> 'SubTask':
+    def from_dict(cls, data: Dict[str, Any]) -> 'ChecklistItem':
         """
-        Create a SubTask instance from a dictionary (API response format).
+        Create a ChecklistItem instance from a dictionary (API response format).
 
         Args:
-            data: Dictionary containing subtask data from TickTick API
+            data: Dictionary containing checklist item data from TickTick API
 
         Returns:
-            SubTask instance
+            ChecklistItem instance
         """
         return cls(
             id=data.get('id', ''),
@@ -37,9 +37,9 @@ class SubTask:
 
     @property
     def is_completed(self) -> bool:
-        """Check if the subtask is completed (status == 2)."""
+        """Check if the checklist item is completed (status == 2)."""
         return self.status == 2
 
     def __str__(self) -> str:
-        """Formats the SubTask object into a readable string."""
+        """Formats the ChecklistItem object into a readable string."""
         return self.title

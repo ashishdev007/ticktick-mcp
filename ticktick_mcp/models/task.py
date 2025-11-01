@@ -4,7 +4,7 @@ Task model for TickTick MCP server.
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any
 
-from .subtask import SubTask
+from .checklist_item import ChecklistItem
 
 
 @dataclass
@@ -18,11 +18,13 @@ class Task:
     projectId: str
     title: str
     content: str = ''
+    desc: str = ''
     priority: int = 0
     status: int = 0  # 0 for normal, 2 for completed
+    kind: str = 'TEXT'  # 'TEXT' or 'CHECKLIST'
     dueDate: Optional[str] = None
     startDate: Optional[str] = None
-    items: List[SubTask] = field(default_factory=list)  # Checklist items
+    items: List[ChecklistItem] = field(default_factory=list)  # Checklist items
     parentId: Optional[str] = None
     subtasks: List['Task'] = field(default_factory=list, repr=False) # To avoid recursion in repr
 
@@ -37,16 +39,18 @@ class Task:
         Returns:
             Task instance
         """
-        # Convert subtask dicts to SubTask objects
-        subtask_items = [SubTask.from_dict(item) for item in data.get('items', [])]
+        # Convert checklist item dicts to ChecklistItem objects
+        subtask_items = [ChecklistItem.from_dict(item) for item in data.get('items', [])]
 
         return cls(
             id=data.get('id', ''),
             projectId=data.get('projectId', ''),
             title=data.get('title', 'No Title'),
             content=data.get('content', ''),
+            desc=data.get('desc', ''),
             priority=data.get('priority', 0),
             status=data.get('status', 0),
+            kind=data.get('kind', 'TEXT'),
             dueDate=data.get('dueDate'),
             startDate=data.get('startDate'),
             items=subtask_items,
@@ -77,6 +81,13 @@ class Task:
         except (ValueError, TypeError):
             return False
 
+    @property
+    def description(self) -> str:
+        """Returns the appropriate description based on the task kind."""
+        if self.kind == 'CHECKLIST':
+            return self.desc
+        return self.content
+
     def matches_search(self, search_term: str) -> bool:
         """
         Check if this task matches a search term (case-insensitive).
@@ -93,8 +104,8 @@ class Task:
         if search_term in self.title.lower():
             return True
 
-        # Search in content
-        if search_term in self.content.lower():
+        # Search in description (content or desc depending on kind)
+        if search_term in self.description.lower():
             return True
 
         # Search in subtasks
@@ -124,14 +135,15 @@ class Task:
         result = (f"ID: {self.id}\n"
                   f"Title: {self.title}\n"
                   f"Project ID: {self.projectId}\n"
+                  f"Kind: {self.kind}\n"
                   f"Start Date: {start_date}\n"
                   f"Due Date: {due_date}\n"
                   f"Priority: {priority}\n"
                   f"Status: {status}")
 
-        # Add content if present
-        if self.content:
-            result += f"\nContent: {self.content}"
+        # Add description if present
+        if self.description:
+            result += f"\nDescription: {self.description}"
 
         # Add checklist items if present
         if self.items:
