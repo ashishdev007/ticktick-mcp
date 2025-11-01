@@ -200,9 +200,20 @@ class TickTickClient:
         """
         project_data = self._make_request("GET", f"/project/{project_id}/data")
 
-        # Convert task dictionaries to Task objects
+        # Convert task dictionaries to Task objects and build hierarchy
         if 'tasks' in project_data and isinstance(project_data['tasks'], list):
-            project_data['tasks'] = [Task.from_dict(task_dict) for task_dict in project_data['tasks']]
+            all_tasks_raw = project_data['tasks']
+            tasks_by_id = {task['id']: Task.from_dict(task) for task in all_tasks_raw}
+
+            nested_tasks = []
+            for task_id, task in tasks_by_id.items():
+                if task.parentId and task.parentId in tasks_by_id:
+                    parent_task = tasks_by_id[task.parentId]
+                    parent_task.subtasks.append(task)
+                else:
+                    nested_tasks.append(task)
+            
+            project_data['tasks'] = nested_tasks
 
         return project_data
     

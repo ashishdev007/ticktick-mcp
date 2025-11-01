@@ -22,7 +22,9 @@ class Task:
     status: int = 0  # 0 for normal, 2 for completed
     dueDate: Optional[str] = None
     startDate: Optional[str] = None
-    items: List[SubTask] = field(default_factory=list)  # Subtasks
+    items: List[SubTask] = field(default_factory=list)  # Checklist items
+    parentId: Optional[str] = None
+    subtasks: List['Task'] = field(default_factory=list, repr=False) # To avoid recursion in repr
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'Task':
@@ -47,7 +49,8 @@ class Task:
             status=data.get('status', 0),
             dueDate=data.get('dueDate'),
             startDate=data.get('startDate'),
-            items=subtask_items
+            items=subtask_items,
+            parentId=data.get('parentId')
         )
 
     @property
@@ -59,11 +62,20 @@ class Task:
     def is_overdue(self) -> bool:
         """
         Check if the task is overdue.
-        Note: This requires datetime parsing which would need timezone context.
-        For now, this is a placeholder - implementation would depend on current time.
         """
-        # TODO: Implement overdue logic with proper datetime handling
-        return False
+        from ..utils import get_now_in_user_timezone
+        from datetime import datetime
+
+        if not self.dueDate:
+            return False
+
+        try:
+            # Parse the due date (assuming it's in ISO format)
+            due_dt = datetime.fromisoformat(self.dueDate.replace('+0000', '+00:00'))
+            now = get_now_in_user_timezone()
+            return due_dt < now
+        except (ValueError, TypeError):
+            return False
 
     def matches_search(self, search_term: str) -> bool:
         """
@@ -88,6 +100,11 @@ class Task:
         # Search in subtasks
         for item in self.items:
             if search_term in item.title.lower():
+                return True
+        
+        # Search in full subtasks recursively
+        for subtask in self.subtasks:
+            if subtask.matches_search(search_term):
                 return True
 
         return False
@@ -116,11 +133,18 @@ class Task:
         if self.content:
             result += f"\nContent: {self.content}"
 
-        # Add subtasks if present
+        # Add checklist items if present
         if self.items:
-            result += f"\nSubtasks: {len(self.items)}"
+            result += f"\nChecklist: {len(self.items)}"
             for i, item in enumerate(self.items, 1):
                 status_marker = "✓" if item.is_completed else " "
                 result += f"\n  {i}. [{status_marker}] {str(item)}"
+
+        # Add subtasks if present
+        if self.subtasks:
+            result += f"\nSubtasks:"
+            for subtask in self.subtasks:
+                status_marker = "✓" if subtask.is_completed else " "
+                result += f"\n  - [{status_marker}] {subtask.title}"
 
         return result

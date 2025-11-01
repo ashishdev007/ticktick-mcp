@@ -4,7 +4,7 @@ import os
 import logging
 import subprocess
 from datetime import datetime, timezone, date, timedelta
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional, Tuple, Union, Callable
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
@@ -97,13 +97,12 @@ def _parse_api_date(date_str: str) -> Optional[datetime]:
         except ValueError:
             return None
 
-def _is_task_due_today(task: Dict[str, Any]) -> bool:
+def _is_task_due_today(task: 'Task') -> bool:
     """Check if a task is due today in user's timezone."""
-    due_date = task.get('dueDate')
-    if not due_date:
+    if not task.dueDate:
         return False
 
-    task_due = _parse_api_date(due_date)
+    task_due = _parse_api_date(task.dueDate)
     if not task_due:
         return False
     
@@ -111,26 +110,16 @@ def _is_task_due_today(task: Dict[str, Any]) -> bool:
     today_date = get_today_in_user_timezone()
     return task_due_date == today_date
 
-def _is_task_overdue(task: Dict[str, Any]) -> bool:
+def _is_task_overdue(task: 'Task') -> bool:
     """Check if a task is overdue in user's timezone."""
-    due_date = task.get('dueDate')
-    if not due_date:
-        return False
+    return task.is_overdue
 
-    task_due = _parse_api_date(due_date)
-    if not task_due:
-        return False
-
-    now = get_now_in_user_timezone()
-    return task_due < now
-
-def _is_task_due_in_days(task: Dict[str, Any], days: int) -> bool:
+def _is_task_due_in_days(task: 'Task', days: int) -> bool:
     """Check if a task is due in exactly X days in user's timezone."""
-    due_date = task.get('dueDate')
-    if not due_date:
+    if not task.dueDate:
         return False
 
-    task_due = _parse_api_date(due_date)
+    task_due = _parse_api_date(task.dueDate)
     if not task_due:
         return False
     
@@ -203,7 +192,7 @@ def _parse_and_convert_date_to_utc(date_str: str) -> Optional[str]:
         raise ValueError(f"Invalid date format '{date_str}'. Use ISO format like 'YYYY-MM-DDTHH:MM:SS'")
 
 
-def _get_project_tasks_by_filter(projects: List[Dict], filter_func, filter_name: str) -> str:
+def _get_project_tasks_by_filter(projects: List[Dict], filter_func: Callable, filter_name: str) -> str:
     """
     Helper function to filter tasks across all projects.
 
@@ -226,15 +215,24 @@ def _get_project_tasks_by_filter(projects: List[Dict], filter_func, filter_name:
 
         project_id = project.get('id', 'No ID')
         project_data = ticktick.get_project_with_data(project_id)
-        tasks = project_data.get('tasks', [])
+        tasks: List[Task] = project_data.get('tasks', [])
 
         if not tasks:
             result += f"Project {i}:\n{format_project(project)}"
             result += f"With 0 tasks that are to be '{filter_name}' in this project :\n\n\n"
             continue
 
+        def task_tree_matches(task: Task, a_filter: Callable) -> bool:
+            """Recursively check if a task or any of its subtasks match the filter."""
+            if a_filter(task):
+                return True
+            for subtask in task.subtasks:
+                if task_tree_matches(subtask, a_filter):
+                    return True
+            return False
+
         # Filter tasks using the provided function
-        filtered_tasks = [(t, task) for t, task in enumerate(tasks, 1) if filter_func(task)]
+        filtered_tasks = [(t, task) for t, task in enumerate(tasks, 1) if task_tree_matches(task, filter_func)]
 
         result += f"Project {i}:\n{format_project(project)}"
         result += f"With {len(filtered_tasks)} tasks that are to be '{filter_name}' in this project :\n"
@@ -311,7 +309,7 @@ async def get_project_tasks(project_id: str) -> str:
         if 'error' in project_data:
             return f"Error fetching project data: {project_data['error']}"
 
-        tasks = project_data.get('tasks', [])
+        tasks: List[Task] = project_data.get('tasks', [])
         if not tasks:
             return f"No tasks found in project '{project_data.get('project', {}).get('name', project_id)}'."
 
@@ -608,7 +606,7 @@ async def get_all_tasks() -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def all_tasks_filter(task: Dict[str, Any]) -> bool:
+        def all_tasks_filter(task: 'Task') -> bool:
             return True  # Include all tasks
 
         return _get_project_tasks_by_filter(projects, all_tasks_filter, "included")
@@ -637,8 +635,8 @@ async def get_tasks_by_priority(priority_id: int) -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def priority_filter(task: Dict[str, Any]) -> bool:
-            return task.get('priority', 0) == priority_id
+        def priority_filter(task: 'Task') -> bool:
+            return task.priority == priority_id
 
         priority_name = f"{PRIORITY_MAP[priority_id]} ({priority_id})"
         return _get_project_tasks_by_filter(projects, priority_filter, f"priority '{priority_name}'")
@@ -659,7 +657,7 @@ async def get_tasks_due_today() -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def today_filter(task: Dict[str, Any]) -> bool:
+        def today_filter(task: 'Task') -> bool:
             return _is_task_due_today(task)
 
         return _get_project_tasks_by_filter(projects, today_filter, "due today")
@@ -680,7 +678,7 @@ async def get_overdue_tasks() -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def overdue_filter(task: Dict[str, Any]) -> bool:
+        def overdue_filter(task: 'Task') -> bool:
             return _is_task_overdue(task)
 
         return _get_project_tasks_by_filter(projects, overdue_filter, "overdue")
@@ -701,7 +699,7 @@ async def get_tasks_due_tomorrow() -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def tomorrow_filter(task: Dict[str, Any]) -> bool:
+        def tomorrow_filter(task: 'Task') -> bool:
             return _is_task_due_in_days(task, 1)
 
         return _get_project_tasks_by_filter(projects, tomorrow_filter, "due tomorrow")
@@ -730,10 +728,10 @@ async def get_tasks_due_in_days(days: int) -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def days_filter(task: Dict[str, Any]) -> bool:
+        def days_filter(task: 'Task') -> bool:
             return _is_task_due_in_days(task, days)
 
-        day_description = "today" if days == 0 else f"in {days} day{'s' if days != 1 else ''}"
+        day_description = "today" if days == 0 else f"in {days} day(s)"
         return _get_project_tasks_by_filter(projects, days_filter, f"due {day_description}")
 
     except Exception as e:
@@ -752,12 +750,11 @@ async def get_tasks_due_this_week() -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def week_filter(task: Dict[str, Any]) -> bool:
-            due_date = task.get('dueDate')
-            if not due_date:
+        def week_filter(task: 'Task') -> bool:
+            if not task.dueDate:
                 return False
 
-            task_due = _parse_api_date(due_date)
+            task_due = _parse_api_date(task.dueDate)
             if not task_due:
                 return False
             
@@ -793,11 +790,10 @@ async def search_tasks(search_term: str, include_completed: bool = False) -> str
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def search_filter(task: Task) -> bool:
-            # Filter out completed tasks if not requested
-            if not include_completed and task.status == 2:  # 2 = completed
-                return False
-            return task.matches_search(search_term)
+        def search_filter(task: 'Task') -> bool:
+            # Case-insensitive search in title, content, and subtasks
+            search_lower = search_term.lower()
+            return task.matches_search(search_lower)
 
         return _get_project_tasks_by_filter(projects, search_filter, f"matching '{search_term}'")
 
@@ -919,11 +915,11 @@ async def get_engaged_tasks() -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def engaged_filter(task: Dict[str, Any]) -> bool:
-            is_high_priority = task.get('priority', 0) == 5
+        def engaged_filter(task: 'Task') -> bool:
+            is_high_priority = (task.priority == 5)
+            is_due_today = _is_task_due_today(task)
             is_overdue = _is_task_overdue(task)
-            is_today = _is_task_due_today(task)
-            return is_high_priority or is_overdue or is_today
+            return is_high_priority or is_due_today or is_overdue
 
         return _get_project_tasks_by_filter(projects, engaged_filter, "engaged")
 
@@ -946,8 +942,8 @@ async def get_next_tasks() -> str:
         if 'error' in projects:
             return f"Error fetching projects: {projects['error']}"
 
-        def next_filter(task: Dict[str, Any]) -> bool:
-            is_medium_priority = task.get('priority', 0) == 3
+        def next_filter(task: 'Task') -> bool:
+            is_medium_priority = (task.priority == 3)
             is_due_tomorrow = _is_task_due_in_days(task, 1)
             return is_medium_priority or is_due_tomorrow
 
