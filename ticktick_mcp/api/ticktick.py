@@ -901,59 +901,6 @@ async def batch_create_tasks(tasks: List[Dict[str, Any]]) -> str:
         return f"Error during batch task creation: {str(e)}"
 
 @mcp.tool()
-async def get_engaged_tasks() -> str:
-    """
-    Get all tasks from TickTick that are "Engaged".
-    This includes tasks marked as high priority (5), due today or overdue.
-    """
-    if not ticktick:
-        if not initialize_client():
-            return "Failed to initialize TickTick client. Please check your API credentials."
-
-    try:
-        projects = ticktick.get_projects()
-        if 'error' in projects:
-            return f"Error fetching projects: {projects['error']}"
-
-        def engaged_filter(task: 'Task') -> bool:
-            is_high_priority = (task.priority == 5)
-            is_due_today = _is_task_due_today(task)
-            is_overdue = _is_task_overdue(task)
-            return is_high_priority or is_due_today or is_overdue
-
-        return _get_project_tasks_by_filter(projects, engaged_filter, "engaged")
-
-    except Exception as e:
-        logger.error(f"Error in get_engaged_tasks: {e}")
-        return f"Error retrieving projects: {str(e)}"
-
-@mcp.tool()
-async def get_next_tasks() -> str:
-    """
-    Get all tasks from TickTick that are "Next".
-    This includes tasks marked as medium priority (3) or due tomorrow.
-    """
-    if not ticktick:
-        if not initialize_client():
-            return "Failed to initialize TickTick client. Please check your API credentials."
-
-    try:
-        projects = ticktick.get_projects()
-        if 'error' in projects:
-            return f"Error fetching projects: {projects['error']}"
-
-        def next_filter(task: 'Task') -> bool:
-            is_medium_priority = (task.priority == 3)
-            is_due_tomorrow = _is_task_due_in_days(task, 1)
-            return is_medium_priority or is_due_tomorrow
-
-        return _get_project_tasks_by_filter(projects, next_filter, "next")
-
-    except Exception as e:
-        logger.error(f"Error in get_next_tasks: {e}")
-        return f"Error retrieving projects: {str(e)}"
-
-@mcp.tool()
 async def create_subtask(
     subtask_title: str,
     parent_task_id: str,

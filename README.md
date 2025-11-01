@@ -228,8 +228,6 @@ Once connected, you'll see the TickTick MCP server tools available in Claude, in
 ### Getting Things Done (GTD) Framework
 | Tool | Description | Parameters |
 |------|-------------|------------|
-| `get_engaged_tasks` | Get "engaged" tasks (high priority or overdue) | None |
-| `get_next_tasks` | Get "next" tasks (medium priority or due tomorrow) | None |
 | `batch_create_tasks` | Create multiple tasks at once | `tasks` (list of task dictionaries) |
 
 ## Example Prompts for Claude
