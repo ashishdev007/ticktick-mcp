@@ -1,10 +1,12 @@
 """
 Task model for TickTick MCP server.
 """
+import json
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any
 
 from .checklist_item import ChecklistItem
+from ..utils import format_date_for_display
 
 
 @dataclass
@@ -120,43 +122,62 @@ class Task:
 
         return False
 
-    def __str__(self) -> str:
-        """Formats the Task object into a readable string."""
-        from ..utils import format_date_for_display
-        start_date = format_date_for_display(self.startDate)
-        due_date = format_date_for_display(self.dueDate)
-
+    def to_dict(self, include_subtasks: bool = True) -> Dict[str, Any]:
+        """
+        Convert the Task object to a dictionary representation.
+        
+        Args:
+            include_subtasks: Whether to include subtasks recursively (default: True)
+            
+        Returns:
+            Dictionary representation of the task
+        """
         priority_map = {0: "None", 1: "Low", 3: "Medium", 5: "High"}
-        priority = priority_map.get(self.priority, "Unknown")
-
         status_map = {0: "Active", 2: "Completed"}
-        status = status_map.get(self.status, "Unknown")
+        
+        data = {
+            "ID": self.id,
+            "Title": self.title,
+            "Kind": self.kind,
+            "Start Date": format_date_for_display(self.startDate),
+            "Due Date": format_date_for_display(self.dueDate),
+            "Priority": priority_map.get(self.priority, "Unknown"),
+            "Status": status_map.get(self.status, "Unknown")
+        }
 
-        result = (f"ID: {self.id}\n"
-                  f"Title: {self.title}\n"
-                  f"Project ID: {self.projectId}\n"
-                  f"Kind: {self.kind}\n"
-                  f"Start Date: {start_date}\n"
-                  f"Due Date: {due_date}\n"
-                  f"Priority: {priority}\n"
-                  f"Status: {status}")
+        # Add project ID if the task is not a subtask
+        if not self.parentId:
+            data["Project ID"] = self.projectId
 
-        # Add description if present
-        if self.description:
-            result += f"\nDescription: {self.description}"
-
+        if self.desc:
+            data["Description"] = self.desc
+        elif self.content:
+            data["Content"] = self.content
+        
         # Add checklist items if present
         if self.items:
-            result += f"\nChecklist: {len(self.items)}"
-            for i, item in enumerate(self.items, 1):
-                status_marker = "✓" if item.is_completed else " "
-                result += f"\n  {i}. [{status_marker}] {str(item)}"
+            data["Checklist"] = [
+                {
+                    "title": item.title,
+                    "status": "✓" if item.is_completed else " ",
+                    "completed": item.is_completed
+                }
+                for item in self.items
+            ]
+        
+        # Add subtasks if present (recursively)
+        if include_subtasks and self.subtasks:
+            data["Subtasks"] = [
+                {
+                    "status": "✓" if subtask.is_completed else " ",
+                    "completed": subtask.is_completed,
+                    **subtask.to_dict(include_subtasks=True)
+                }
+                for subtask in self.subtasks
+            ]
 
-        # Add subtasks if present
-        if self.subtasks:
-            result += f"\nSubtasks:"
-            for subtask in self.subtasks:
-                status_marker = "✓" if subtask.is_completed else " "
-                result += f"\n  - [{status_marker}] {subtask.title}"
+        return data
 
-        return result
+    def __str__(self) -> str:
+        """Formats the Task object into a readable JSON string."""
+        return json.dumps(self.to_dict(), indent=1, ensure_ascii=False)

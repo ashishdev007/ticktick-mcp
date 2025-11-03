@@ -1,7 +1,6 @@
 from datetime import datetime, date, timezone
 from typing import Dict, Optional
 
-from .models.task import Task
 
 def get_now_in_user_timezone() -> datetime:
     """Get current datetime in user's configured timezone."""
