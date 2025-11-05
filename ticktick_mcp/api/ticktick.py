@@ -217,10 +217,6 @@ def _get_project_tasks_by_filter(projects: List[Dict], filter_func: Callable, fi
         project_data = ticktick.get_project_with_data(project_id)
         tasks: List[Task] = project_data.get('tasks', [])
 
-        if not tasks:
-            result += f"Project {i}:\n{format_project(project)}"
-            result += f"With 0 tasks that are to be '{filter_name}' in this project :\n\n\n"
-            continue
 
         def task_tree_matches(task: Task, a_filter: Callable) -> bool:
             """Recursively check if a task or any of its subtasks match the filter."""
@@ -232,12 +228,15 @@ def _get_project_tasks_by_filter(projects: List[Dict], filter_func: Callable, fi
             return False
 
         # Filter tasks using the provided function
-        filtered_tasks = [(t, task) for t, task in enumerate(tasks, 1) if task_tree_matches(task, filter_func)]
+        filtered_tasks = [task for task in tasks if task_tree_matches(task, filter_func)]
 
-        result += f"Project {i}:\n{format_project(project)}"
-        result += f"With {len(filtered_tasks)} tasks that are to be '{filter_name}' in this project :\n"
+        if len(filtered_tasks) == 0: 
+            continue
 
-        for t, task in filtered_tasks:
+        result += f"Project {project.get('name', project_id)} with {len(filtered_tasks)} tasks '{filter_name}':\n"
+        result += f"{format_project(project)}"
+
+        for t, task in enumerate(filtered_tasks, 1):
             result += f"Task {t}:\n{str(task)}\n"
 
         result += "\n\n"
