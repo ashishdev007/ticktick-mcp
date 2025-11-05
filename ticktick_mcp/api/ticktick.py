@@ -83,50 +83,6 @@ def initialize_client():
 
 PRIORITY_MAP = {0: "None", 1: "Low", 3: "Medium", 5: "High"}
 
-def _parse_api_date(date_str: str) -> Optional[datetime]:
-    """Robustly parse date strings from the TickTick API."""
-    if not date_str:
-        return None
-    try:
-        # Handle format with fractional seconds
-        return datetime.strptime(date_str, "%Y-%m-%dT%H:%M:%S.%f%z")
-    except ValueError:
-        try:
-            # Handle format without fractional seconds
-            return datetime.strptime(date_str, "%Y-%m-%dT%H:%M:%S%z")
-        except ValueError:
-            return None
-
-def _is_task_due_today(task: 'Task') -> bool:
-    """Check if a task is due today in user's timezone."""
-    if not task.dueDate:
-        return False
-
-    task_due = _parse_api_date(task.dueDate)
-    if not task_due:
-        return False
-    
-    task_due_date = task_due.date()
-    today_date = get_today_in_user_timezone()
-    return task_due_date == today_date
-
-def _is_task_overdue(task: 'Task') -> bool:
-    """Check if a task is overdue in user's timezone."""
-    return task.is_overdue
-
-def _is_task_due_in_days(task: 'Task', days: int) -> bool:
-    """Check if a task is due in exactly X days in user's timezone."""
-    if not task.dueDate:
-        return False
-
-    task_due = _parse_api_date(task.dueDate)
-    if not task_due:
-        return False
-    
-    task_due_date = task_due.date()
-    target_date = (get_now_in_user_timezone() + timedelta(days=days)).date()
-    return task_due_date == target_date
-
 
 def _validate_task_data(task_data: Dict[str, Any], task_index: int) -> Optional[str]:
     """
@@ -706,27 +662,6 @@ async def get_tasks_by_priority(priority_id: int) -> str:
         return f"Error retrieving projects: {str(e)}"
 
 @mcp.tool()
-async def get_tasks_due_today() -> str:
-    """Get all tasks from TickTick that are due today. Ignores closed projects."""
-    if not ticktick:
-        if not initialize_client():
-            return "Failed to initialize TickTick client. Please check your API credentials."
-
-    try:
-        projects = ticktick.get_projects()
-        if 'error' in projects:
-            return f"Error fetching projects: {projects['error']}"
-
-        def today_filter(task: 'Task') -> bool:
-            return _is_task_due_today(task)
-
-        return _get_project_tasks_by_filter(projects, today_filter, "due today")
-
-    except Exception as e:
-        logger.error(f"Error in get_tasks_due_today: {e}")
-        return f"Error retrieving projects: {str(e)}"
-
-@mcp.tool()
 async def get_overdue_tasks() -> str:
     """Get all overdue tasks from TickTick. Ignores closed projects."""
     if not ticktick:
@@ -739,7 +674,7 @@ async def get_overdue_tasks() -> str:
             return f"Error fetching projects: {projects['error']}"
 
         def overdue_filter(task: 'Task') -> bool:
-            return _is_task_overdue(task)
+            return task.is_overdue
 
         return _get_project_tasks_by_filter(projects, overdue_filter, "overdue")
 
@@ -748,30 +683,12 @@ async def get_overdue_tasks() -> str:
         return f"Error retrieving projects: {str(e)}"
 
 @mcp.tool()
-async def get_tasks_due_tomorrow() -> str:
-    """Get all tasks from TickTick that are due tomorrow. Ignores closed projects."""
-    if not ticktick:
-        if not initialize_client():
-            return "Failed to initialize TickTick client. Please check your API credentials."
-
-    try:
-        projects = ticktick.get_projects()
-        if 'error' in projects:
-            return f"Error fetching projects: {projects['error']}"
-
-        def tomorrow_filter(task: 'Task') -> bool:
-            return _is_task_due_in_days(task, 1)
-
-        return _get_project_tasks_by_filter(projects, tomorrow_filter, "due tomorrow")
-
-    except Exception as e:
-        logger.error(f"Error in get_tasks_due_tomorrow: {e}")
-        return f"Error retrieving projects: {str(e)}"
-
-@mcp.tool()
 async def get_tasks_due_in_days(days: int) -> str:
     """
     Get all tasks from TickTick that are due in exactly X days. Ignores closed projects.
+
+    To get tasks due today, set days to 0.
+    To get tasks due tomorrow, set days to 1.
 
     Args:
         days: Number of days from today (0 = today, 1 = tomorrow, etc.)
@@ -789,7 +706,7 @@ async def get_tasks_due_in_days(days: int) -> str:
             return f"Error fetching projects: {projects['error']}"
 
         def days_filter(task: 'Task') -> bool:
-            return _is_task_due_in_days(task, days)
+            return task.due_in_days == days
 
         day_description = "today" if days == 0 else f"in {days} day(s)"
         return _get_project_tasks_by_filter(projects, days_filter, f"due {day_description}")
@@ -811,17 +728,9 @@ async def get_tasks_due_this_week() -> str:
             return f"Error fetching projects: {projects['error']}"
 
         def week_filter(task: 'Task') -> bool:
-            if not task.dueDate:
+            if task.due_in_days is None:
                 return False
-
-            task_due = _parse_api_date(task.dueDate)
-            if not task_due:
-                return False
-            
-            task_due_date = task_due.date()
-            today = get_today_in_user_timezone()
-            week_from_today = today + timedelta(days=7)
-            return today <= task_due_date <= week_from_today
+            return 0 <= task.due_in_days <= 7
 
         return _get_project_tasks_by_filter(projects, week_filter, "due this week")
 
@@ -1003,7 +912,7 @@ async def create_subtask(
         logger.error(f"Error in create_subtask: {e}")
         return f"Error creating subtask: {str(e)}"
 
-
+@mcp.tool()
 async def get_a_look_at_today() -> str:
     """
     Get a look at today's tasks from TickTick.

@@ -70,16 +70,10 @@ class Task:
         """
         Check if the task is overdue.
         """
-        if not self.dueDate:
-            return False
-
-        try:
-            # Parse the due date (assuming it's in ISO format)
-            due_dt = datetime.fromisoformat(self.dueDate.replace('+0000', '+00:00'))
-            now = get_now_in_user_timezone()
-            return due_dt < now
-        except (ValueError, TypeError):
-            return False
+        due_in_days = self.due_in_days
+        if due_in_days is not None and due_in_days < 0:
+            return True
+        return False
 
     @property
     def due_in_days(self) -> Optional[int]:
