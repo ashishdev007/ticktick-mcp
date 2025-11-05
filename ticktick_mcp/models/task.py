@@ -3,10 +3,11 @@ Task model for TickTick MCP server.
 """
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import List, Optional, Dict, Any
 
 from .checklist_item import ChecklistItem
-from ..utils import format_date_for_display
+from ..utils import format_date_for_display, get_now_in_user_timezone
 
 
 @dataclass
@@ -69,9 +70,6 @@ class Task:
         """
         Check if the task is overdue.
         """
-        from ..utils import get_now_in_user_timezone
-        from datetime import datetime
-
         if not self.dueDate:
             return False
 
@@ -82,6 +80,44 @@ class Task:
             return due_dt < now
         except (ValueError, TypeError):
             return False
+
+    @property
+    def due_in_days(self) -> Optional[int]:
+        """
+        Get the number of days until the task is due.
+        Today is 0, tomorrow is 1, etc.
+        Past due is negative.
+        """
+        if not self.dueDate:
+            return None
+
+        try:
+            due_dt = datetime.fromisoformat(self.dueDate.replace('+0000', '+00:00'))
+            now = get_now_in_user_timezone()
+            # Convert to user's timezone before comparing dates
+            due_dt_in_user_tz = due_dt.astimezone(now.tzinfo)
+            return (due_dt_in_user_tz.date() - now.date()).days
+        except (ValueError, TypeError):
+            return 0
+
+    @property
+    def started_in_days(self) -> Optional[int]:
+        """
+        Get the number of days since the task was started.
+        Today is 0, tomorrow is 1, etc.
+        Past started is negative.
+        """
+        if not self.startDate:
+            return None
+        
+        try:
+            start_dt = datetime.fromisoformat(self.startDate.replace('+0000', '+00:00'))
+            now = get_now_in_user_timezone()
+            # Convert to user's timezone before comparing dates
+            start_dt_in_user_tz = start_dt.astimezone(now.tzinfo)
+            return (start_dt_in_user_tz.date() - now.date()).days
+        except (ValueError, TypeError):
+            return None
 
     @property
     def description(self) -> str:

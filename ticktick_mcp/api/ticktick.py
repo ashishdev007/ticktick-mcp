@@ -1002,3 +1002,31 @@ async def create_subtask(
     except Exception as e:
         logger.error(f"Error in create_subtask: {e}")
         return f"Error creating subtask: {str(e)}"
+
+
+async def get_a_look_at_today() -> str:
+    """
+    Get a look at today's tasks from TickTick.
+    """
+    if not ticktick:
+        if not initialize_client():
+            return "Failed to initialize TickTick client. Please check your API credentials."
+
+    try:
+        projects = ticktick.get_projects()
+        if 'error' in projects:
+            return f"Error fetching projects: {projects['error']}"
+
+        def today_filter(task: 'Task') -> bool:
+            due_in_days = task.due_in_days
+            due_now = due_in_days is not None and due_in_days <= 0
+            started_in_days = task.started_in_days
+            started_now = started_in_days is not None and started_in_days <= 0
+
+            return due_now or started_now
+
+        return _get_project_tasks_by_filter(projects, today_filter, "should be looked at today")
+
+    except Exception as e:
+        logger.error(f"Error in get_should_be_looked_at_today: {e}")
+        return f"Error retrieving projects: {str(e)}"
