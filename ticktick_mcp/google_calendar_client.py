@@ -11,6 +11,8 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from ticktick_mcp.utils import get_now_in_user_timezone
+
 logger = logging.getLogger(__name__)
 
 # If modifying these scopes, delete the file token.json.
@@ -80,44 +82,31 @@ class GoogleCalendarClient:
         except Exception as e:
             logger.error(f"Error authenticating with Google Calendar: {e}")
             return False
-    
-    def get_todays_events(self, calendar_id: str = 'primary', user_timezone=None) -> List[Dict[str, Any]]:
+
+    def get_events_in_range(self, start_datetime: datetime, end_datetime: datetime, calendar_id: str = 'primary') -> List[Dict[str, Any]]:
         """
-        Get today's events from Google Calendar.
-        
+        Get events from Google Calendar within a specific date/time range.
+
         Args:
+            start_datetime: Start datetime for the range (timezone-aware preferred)
+            end_datetime: End datetime for the range (timezone-aware preferred)
             calendar_id: Calendar ID to fetch events from (default: 'primary')
-                        Can be an email address like 'ashish.dev@salesforce.com'
-            user_timezone: Optional timezone object (from zoneinfo.ZoneInfo) to use for "today"
-        
+
         Returns:
             List of event dictionaries with keys: title, start, end, location, status
         """
         if not self.service:
             if not self.authenticate():
                 return []
-        
+
         try:
-            # Get start and end of today in user's timezone (or local time)
-            if user_timezone:
-                now = datetime.now(user_timezone)
-                # Start of today at midnight in user's timezone
-                today_start = datetime(now.year, now.month, now.day, 0, 0, 0, tzinfo=user_timezone)
-            else:
-                now = datetime.now()
-                # Start of today at midnight in local timezone
-                today_start = datetime(now.year, now.month, now.day, 0, 0, 0)
-            
-            # End of today (start of tomorrow) in same timezone
-            today_end = today_start + timedelta(days=1)
-            
             # Format as ISO 8601 for API call
             # Google Calendar API accepts timezone-aware datetimes
-            time_min = today_start.isoformat()
-            time_max = today_end.isoformat()
-            
-            logger.info(f"Fetching events from {calendar_id} for today in user timezone between {time_min} and {time_max}")
-            
+            time_min = start_datetime.isoformat()
+            time_max = end_datetime.isoformat()
+
+            logger.info(f"Fetching events from {calendar_id} between {time_min} and {time_max}")
+
             # Call the Calendar API
             events_result = self.service.events().list(
                 calendarId=calendar_id,
@@ -126,15 +115,22 @@ class GoogleCalendarClient:
                 singleEvents=True,
                 orderBy='startTime'
             ).execute()
-            
+
             events = events_result.get('items', [])
-            
+
             # Format events to match our expected structure
             formatted_events = []
             for event in events:
+                # Filter out events where the user has declined the invitation
+                if 'attendees' in event:
+                    user_attendee = next((att for att in event['attendees'] if att.get('self')), None)
+                    if user_attendee and user_attendee.get('responseStatus') == 'declined':
+                        logger.info(f"Skipping declined event: {event.get('summary')}")
+                        continue
+
                 start = event['start'].get('dateTime', event['start'].get('date'))
                 end = event['end'].get('dateTime', event['end'].get('date'))
-                
+
                 formatted_event = {
                     'title': event.get('summary', 'Untitled Event'),
                     'start': start,
@@ -143,15 +139,32 @@ class GoogleCalendarClient:
                     'status': event.get('status', 'confirmed')
                 }
                 formatted_events.append(formatted_event)
-            
+
             logger.info(f"Retrieved {len(formatted_events)} events from Google Calendar")
             return formatted_events
-            
+
         except HttpError as error:
             logger.error(f"An error occurred fetching Google Calendar events: {error}")
             return []
         except Exception as e:
-            logger.error(f"Error getting today's events: {e}")
+            logger.error(f"Error getting events in range: {e}")
             return []
 
+
+
+    def get_todays_events(self, calendar_id: str = 'primary', user_timezone=None) -> List[Dict[str, Any]]:
+        """
+        Get today's events from Google Calendar.
+
+        Args:
+            calendar_id: Calendar ID to fetch events from (default: 'primary')
+                        Can be an email address like 'ashish.dev@salesforce.com'
+            user_timezone: Optional timezone object (from zoneinfo.ZoneInfo) to use for "today"
+
+        Returns:
+            List of event dictionaries with keys: title, start, end, location, status
+        """
+        today_start = get_now_in_user_timezone().replace(hour=0, minute=0, second=0, microsecond=0)
+        today_end = today_start + timedelta(days=1)
+        return self.get_events_in_range(today_start, today_end, calendar_id)
 
