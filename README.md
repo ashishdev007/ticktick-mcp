@@ -60,7 +60,7 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for Ti
 
 ## Authentication with Google Calendar (Optional)
 
-The `get_overview_of_today` tool integrates with Google Calendar to show your calendar events alongside TickTick tasks. To enable this feature:
+The `get_tasks_and_events_for_date` tool integrates with Google Calendar to show your calendar events alongside TickTick tasks. To enable this feature:
 
 ### 1. Create Google Cloud Project and Enable Calendar API
 
@@ -85,7 +85,7 @@ The `get_overview_of_today` tool integrates with Google Calendar to show your ca
 
 ### 3. First-Time Authentication
 
-When you first use the `get_overview_of_today` tool:
+When you first use the `get_tasks_and_events_for_date` tool:
 1. A browser window will open automatically
 2. Sign in with your Google account (ashish.dev@salesforce.com)
 3. Grant permission to access your calendar
@@ -100,7 +100,7 @@ GOOGLE_CALENDAR_CREDENTIALS_PATH=/path/to/credentials.json
 GOOGLE_CALENDAR_TOKEN_PATH=/path/to/token.json
 ```
 
-**Note:** If Google Calendar authentication is not set up, the `get_overview_of_today` tool will still work but will only show TickTick tasks without calendar events.
+**Note:** Google Calendar authentication is required for the `get_tasks_and_events_for_date` tool. If not set up, the tool will return an error.
 
 ## Authentication with TickTick
 
@@ -197,12 +197,16 @@ Once connected, you'll see the TickTick MCP server tools available in Claude, in
 | `get_project` | Get details about a specific project | `project_id` |
 | `get_project_tasks` | List all tasks in a project | `project_id` |
 | `get_task` | Get details about a specific task | `project_id`, `task_id` |
-| `create_task` | Create a new task | `title`, `project_id`, `content` (optional), `start_date` (optional), `due_date` (optional), `priority` (optional) |
-| `update_task` | Update an existing task | `task_id`, `project_id`, `title` (optional), `content` (optional), `start_date` (optional), `due_date` (optional), `priority` (optional) |
+| `create_task` | Create a new task | `title`, `project_id`, `description` (optional), `kind` (optional), `checklist_items` (optional), `start_date` (optional), `due_date` (optional), `priority` (optional) |
+| `update_task` | Update an existing task | `task_id`, `project_id`, `title` (optional), `checklist_items` (optional), `start_date` (optional), `due_date` (optional), `priority` (optional), `time_zone` (optional), `is_all_day` (optional), `reminders` (optional), `repeat_flag` (optional) |
 | `complete_task` | Mark a task as complete | `project_id`, `task_id` |
 | `delete_task` | Delete a task | `project_id`, `task_id` |
 | `create_project` | Create a new project | `name`, `color` (optional), `view_mode` (optional) |
 | `delete_project` | Delete a project | `project_id` |
+| `create_subtask` | Create a subtask for a parent task | `subtask_title`, `parent_task_id`, `project_id`, `content` (optional), `priority` (optional) |
+| `update_description` | Update only the description of a task | `task_id`, `project_id`, `description`, `kind` |
+| `change_to_checklist` | Change a TEXT task to a CHECKLIST task | `task_id`, `project_id` |
+| `add_checklist_item` | Add a checklist item to a CHECKLIST task | `task_id`, `project_id`, `checklist_item`, `start_date` (optional) |
 
 ## Task-specific MCP Tools
 
@@ -211,24 +215,27 @@ Once connected, you'll see the TickTick MCP server tools available in Claude, in
 |------|-------------|------------|
 | `get_all_tasks` | Get all tasks from all projects | None |
 | `get_tasks_by_priority` | Get tasks filtered by priority level | `priority_id` (0: None, 1: Low, 3: Medium, 5: High) |
-| `search_tasks` | Search tasks by title, content, or subtasks | `search_term` |
+| `search_tasks` | Search tasks by title, content, or subtasks | `search_term`, `include_completed` (optional) |
 
 ### Date-Based Task Retrieval
 | Tool | Description | Parameters |
 |------|-------------|------------|
-| `get_tasks_due_today` | Get all tasks due today | None |
-| `get_tasks_due_tomorrow` | Get all tasks due tomorrow | None |
 | `get_tasks_due_in_days` | Get tasks due in exactly X days | `days` (0 = today, 1 = tomorrow, etc.) |
 | `get_tasks_due_this_week` | Get tasks due within the next 7 days | None |
 | `get_overdue_tasks` | Get all overdue tasks | None |
-| `get_overview_of_today` | Get organized overview of overdue/today's tasks and calendar events | None |
+| `get_tasks_and_events_for_date` | Get tasks and events for a specific date | `iso_date_with_timezone` |
 
-**Note:** The `get_overview_of_today` tool uses AppleScript for TickTick tasks and Google Calendar API for calendar events. It provides a better organized view of tasks grouped by overdue and today, with priority sorting, plus calendar events from your Google Calendar. This requires the TickTick macOS app to be installed and running. Google Calendar integration is optional - see Google Calendar authentication section above.
+**Note:** The `get_tasks_and_events_for_date` tool integrates with Google Calendar to show your calendar events alongside TickTick tasks. This requires Google Calendar authentication to be set up (see Google Calendar authentication section above).
 
 ### Getting Things Done (GTD) Framework
 | Tool | Description | Parameters |
 |------|-------------|------------|
 | `batch_create_tasks` | Create multiple tasks at once | `tasks` (list of task dictionaries) |
+
+### Utility Tools
+| Tool | Description | Parameters |
+|------|-------------|------------|
+| `get_current_time_in_users_timezone` | Get the current time in the user's configured timezone | None |
 
 ## Example Prompts for Claude
 
@@ -248,7 +255,7 @@ Here are some example prompts to use with Claude after connecting the TickTick M
 - "What tasks do I have due today?"
 - "Show me everything that's overdue"
 - "Show me all tasks due this week"
-- "Give me an overview of today" (uses AppleScript for better grouping)
+- "Show me my tasks and events for today"
 - "Search for tasks about 'project alpha'"
 - "Show me all tasks with 'client' in the title or description"
 - "Show me all my high priority tasks"
