@@ -43,7 +43,7 @@ class Task:
             Task instance
         """
         # Convert checklist item dicts to ChecklistItem objects
-        subtask_items = [ChecklistItem.from_dict(item) for item in data.get('items', [])]
+        checklist_items = [ChecklistItem.from_dict(item) for item in data.get('items', [])]
 
         return cls(
             id=data.get('id', ''),
@@ -56,7 +56,7 @@ class Task:
             kind=data.get('kind', 'TEXT'),
             dueDate=data.get('dueDate'),
             startDate=data.get('startDate'),
-            items=subtask_items,
+            items=checklist_items,
             parentId=data.get('parentId')
         )
 
@@ -186,14 +186,7 @@ class Task:
         
         # Add checklist items if present
         if self.items:
-            data["Checklist"] = [
-                {
-                    "title": item.title,
-                    "status": "✓" if item.is_completed else " ",
-                    "completed": item.is_completed
-                }
-                for item in self.items
-            ]
+            data["Checklist"] = [ item.to_dict() for item in self.items]
         
         # Add subtasks if present (recursively)
         if include_subtasks and self.subtasks:

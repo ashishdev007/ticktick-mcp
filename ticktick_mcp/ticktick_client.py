@@ -284,7 +284,7 @@ class TickTickClient:
                     content: str = None, desc: str = None, kind: str = None, items: List[Dict] = None,
                     is_all_day: bool = None, start_date: str = None, due_date: str = None,
                     time_zone: str = None, reminders: list = None,
-                    repeat_flag: str = None, priority: int = None) -> dict:
+                    repeat_flag: str = None, priority: int = None, parentId: str = None) -> dict:
         """
         Updates a task with new data.
 
@@ -327,6 +327,8 @@ class TickTickClient:
             payload['repeatFlag'] = repeat_flag
         if priority is not None:
             payload['priority'] = priority
+        if parentId is not None:
+            payload['parentId'] = parentId
             
         return self._make_request("POST", f"/task/{task_id}", payload)
     
