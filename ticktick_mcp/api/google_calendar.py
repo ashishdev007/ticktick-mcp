@@ -1,14 +1,10 @@
-import json
+import asyncio
 import logging
-import subprocess
 from datetime import datetime, timedelta
-from typing import Dict, List, Any
+from typing import Dict, Any
 
 from ..app import mcp
-from ..ticktick_client import TickTickClient
 from ..google_calendar_client import GoogleCalendarClient
-from ..utils import format_project, get_now_in_user_timezone, get_today_in_user_timezone, format_date_for_display
-from .ticktick import initialize_client as init_ticktick
 from . import ticktick as ticktick_api
 
 # Set up logging
@@ -58,7 +54,9 @@ async def get_tasks_and_events_for_date(iso_date_with_timezone: str) -> str:
         iso_date_with_timezone: Date to get tasks and events for in ISO format with timezone (e.g., 2025-11-06T00:00:00-05:00)
 
     Returns:
-        List of tasks and events
+        List of tasks and events.
+        Calendar events are all the events that fall on the given day.
+        The tasks include those that due on or before the given day and tasks that start on the given day or before the given day
     """
 
     global google_calendar
@@ -82,19 +80,12 @@ async def get_tasks_and_events_for_date(iso_date_with_timezone: str) -> str:
     
     midnight = dt.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # Get calendar events
-    events = google_calendar.get_events_in_range(midnight, midnight + timedelta(days=1))
+    # Get calendar events and TickTick tasks concurrently
+    events, tasks_result = await asyncio.gather(
+        asyncio.to_thread(google_calendar.get_events_in_range, midnight, midnight + timedelta(days=1)),
+        ticktick_api.get_tasks_in_day(iso_date_with_timezone)
+    )
     events = [e for e in events if not _event_declined(e)]
-    
-    
-    # Calculate days from today for TickTick tasks
-    from .ticktick import USER_TIMEZONE
-    now = get_now_in_user_timezone()
-    target_date = midnight.replace(tzinfo=USER_TIMEZONE) if midnight.tzinfo is None else midnight
-    days_diff = (target_date.date() - now.date()).days
-    
-    # Get TickTick tasks for that day
-    tasks_result = await ticktick_api.get_tasks_in_day(iso_date_with_timezone)
     
     # Format the output
     output = f"📅 Tasks and Events for {midnight.strftime('%A, %B %d, %Y')}\n"
