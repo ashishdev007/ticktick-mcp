@@ -62,6 +62,7 @@ class GoogleCalendarClient:
                 else:
                     if not os.path.exists(self.credentials_path):
                         logger.error(f"Google Calendar credentials file not found: {self.credentials_path}")
+                        logger.error("Please follow the instructions in GOOGLE_CALENDAR_SETUP.md to create this file.")
                         return False
                     
                     logger.info("Starting Google Calendar OAuth flow...")
@@ -80,7 +81,7 @@ class GoogleCalendarClient:
             return True
             
         except Exception as e:
-            logger.error(f"Error authenticating with Google Calendar: {e}")
+            logger.error(f"Error authenticating with Google Calendar: {e}", exc_info=True)
             return False
 
     def get_events_in_range(self, start_datetime: datetime, end_datetime: datetime, calendar_id: str = 'primary') -> List[Dict[str, Any]]:

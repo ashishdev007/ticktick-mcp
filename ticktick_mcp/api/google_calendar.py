@@ -31,9 +31,14 @@ def initialize_clients():
 
     # Initialize Google Calendar client if needed
     if google_calendar is None:
-        google_calendar = GoogleCalendarClient()
-        if not google_calendar.authenticate():
-            logger.warning("Failed to authenticate with Google Calendar")
+        try:
+            client = GoogleCalendarClient()
+            if not client.authenticate():
+                logger.error("Failed to authenticate with Google Calendar")
+                return False
+            google_calendar = client
+        except Exception as e:
+            logger.error(f"Exception while initializing Google Calendar client: {e}", exc_info=True)
             return False
 
     return True
@@ -59,7 +64,9 @@ async def get_tasks_and_events_for_date(iso_date_with_timezone: str) -> str:
     global google_calendar
     if google_calendar is None:
         if not initialize_clients():
-            return "Error: Failed to initialize Google Calendar client"
+            return "Error: Failed to initialize Google Calendar client. \
+                Ensure the user knows that we were not able to get events from gcal and \
+                    that the output of this tool call might be incomplete."
 
     dt = datetime.fromisoformat(iso_date_with_timezone.replace('Z', '+00:00'))
 

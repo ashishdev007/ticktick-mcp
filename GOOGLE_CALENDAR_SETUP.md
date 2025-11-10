@@ -2,7 +2,7 @@
 
 ## Overview
 
-The TickTick MCP server now integrates with Google Calendar to provide a unified view of your tasks and calendar events in the `get_overview_of_today` tool.
+The TickTick MCP server now integrates with Google Calendar to provide a unified view of your tasks and calendar events in the `get_tasks_and_events_for_date` tool.
 
 ## What We Implemented
 
@@ -13,7 +13,7 @@ The TickTick MCP server now integrates with Google Calendar to provide a unified
    - Support for custom calendar IDs (defaults to ashish.dev@salesforce.com)
 
 2. **Integration in Server** (`ticktick_mcp/src/server.py`)
-   - Updated `get_overview_of_today` tool to fetch both TickTick tasks and Google Calendar events
+   - Created `get_tasks_and_events_for_date` tool to fetch both TickTick tasks and Google Calendar events for a specific date
    - Calendar events are displayed with:
      - ✓ Status indicators (confirmed/tentative/cancelled)
      - ⏰ Time ranges
@@ -58,7 +58,7 @@ pip install -r requirements.txt
 
 ### 4. First Run
 
-When you call `get_overview_of_today` for the first time:
+When you call `get_tasks_and_events_for_date` for the first time:
 1. Browser opens automatically
 2. Sign in with Google (ashish.dev@salesforce.com)
 3. Grant calendar read permission
@@ -66,7 +66,7 @@ When you call `get_overview_of_today` for the first time:
 
 ## Usage
 
-After setup, the `get_overview_of_today` tool will show:
+After setup, the `get_tasks_and_events_for_date` tool will show:
 
 ```
 📅 Today's Overview
@@ -99,22 +99,48 @@ After setup, the `get_overview_of_today` tool will show:
 
 ## Troubleshooting
 
-### Issue: "credentials.json not found"
-- Make sure `credentials.json` is in the project root
-- Or set `GOOGLE_CALENDAR_CREDENTIALS_PATH` in `.env`
+### Issue: "Failed to initialize Google Calendar client"
+**Symptoms:** The tool returns an error immediately without showing any tasks or events.
 
-### Issue: "Token expired"
-- Delete `token.json` and re-authenticate
-- The tool will automatically re-authenticate
+**Solutions:**
+1. Verify that `credentials.json` exists in the project root directory
+2. Check the MCP server logs for detailed error messages
+3. Ensure you've completed all OAuth setup steps in the Google Cloud Console
+4. Optionally, set `GOOGLE_CALENDAR_CREDENTIALS_PATH` in `.env` if using a custom location
+
+### Issue: "Token has been expired or revoked" or "invalid_grant"
+**Symptoms:** You see errors in the logs like:
+```
+ERROR Error authenticating with Google Calendar: ('invalid_grant: Token has been expired or revoked.')
+```
+
+**Solution:**
+1. Delete the `token.json` file from the project root:
+   ```bash
+   rm token.json
+   ```
+2. Restart the MCP server
+3. Call the `get_tasks_and_events_for_date` tool again
+4. A browser window will open automatically for you to re-authorize
+5. Sign in and grant calendar permissions
+6. A new `token.json` will be created automatically
+
+**Why this happens:**
+- The OAuth token has a limited lifespan and may expire
+- Tokens can be revoked if you regenerated credentials in Google Cloud Console
+- Tokens become invalid if you changed OAuth consent screen settings
 
 ### Issue: "Calendar not found"
-- The default calendar ID is "ashish.dev@salesforce.com"
-- To use a different calendar, modify the `calendar_email` parameter in `_get_calendar_events()`
+- The default calendar ID is "primary"
+- For specific calendars, you can modify the code to use a calendar email (e.g., "ashish.dev@salesforce.com")
+- Ensure the calendar you're trying to access is shared with the authenticated Google account
 
 ### Issue: Calendar events not showing
-- Check if Google Calendar authentication succeeded (check logs)
-- The tool will still work and show TickTick tasks even if calendar fails
-- Look for warnings in the logs for more details
+- Check if Google Calendar authentication succeeded (look for "Google Calendar client authenticated successfully" in logs)
+- Verify you have events on the requested date
+- The tool returns "No calendar events found" if the day has no events
+- Ensure you granted calendar read permissions during OAuth consent
+- Check that you're not filtering out declined events (the tool automatically skips declined invitations)
 
 ## Optional: Environment Variables
 
@@ -144,7 +170,7 @@ git stash apply stash@{0}  # or the appropriate stash number
 1. Install dependencies: `pip install -r requirements.txt`
 2. Set up Google Cloud credentials (follow steps above)
 3. Restart the MCP server
-4. Call `get_overview_of_today` to trigger OAuth flow
+4. Call `get_tasks_and_events_for_date` to trigger OAuth flow
 5. Enjoy your unified task + calendar view! 🎉
 
 

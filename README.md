@@ -102,6 +102,30 @@ GOOGLE_CALENDAR_TOKEN_PATH=/path/to/token.json
 
 **Note:** Google Calendar authentication is required for the `get_tasks_and_events_for_date` tool. If not set up, the tool will return an error.
 
+### Troubleshooting Google Calendar Authentication
+
+If you encounter errors with Google Calendar integration:
+
+**"Failed to initialize Google Calendar client"**
+- Verify that `credentials.json` exists in your project root directory
+- Check the MCP server logs for detailed error messages
+- Ensure you've completed all steps in the OAuth setup above
+
+**"Token has been expired or revoked" or "invalid_grant" errors**
+- Delete the `token.json` file from your project root
+- Restart the MCP server
+- Call the `get_tasks_and_events_for_date` tool again to trigger re-authentication
+- A browser window will open for you to re-authorize
+
+**Calendar events not showing**
+- Check if the tool returns "No calendar events found" - this may be accurate if you have no events that day
+- Ensure you're using the correct calendar ID (defaults to 'primary')
+- Verify you granted calendar read permissions during OAuth consent
+
+**After making code changes to fix errors**
+- Always restart the MCP server for changes to take effect
+- The Python code is loaded into memory at startup
+
 ## Authentication with TickTick
 
 This server uses OAuth2 to authenticate with TickTick. The setup process is straightforward:
