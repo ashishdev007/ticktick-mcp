@@ -24,10 +24,18 @@ google_calendar = None
 # Timezone configuration
 USER_TIMEZONE = None
 
-def initialize_client():
-    global ticktick, USER_TIMEZONE
+def ensure_timezone_initialized():
+    """
+    Lightweight initialization of just the USER_TIMEZONE.
+    This is fast and doesn't make any API calls.
+    """
+    global USER_TIMEZONE
+    
+    if USER_TIMEZONE is not None:
+        return True
+    
     try:
-        # Check if .env file exists with access token
+        # Check if .env file exists
         load_dotenv()
 
         # Initialize timezone
@@ -49,6 +57,19 @@ def initialize_client():
             except Exception as e:
                 logger.warning(f"Failed to detect system timezone, falling back to UTC. Error: {e}")
                 USER_TIMEZONE = ZoneInfo("UTC")
+        
+        return True
+    except Exception as e:
+        logger.error(f"Failed to initialize timezone: {e}")
+        # Set a fallback so we don't keep trying
+        USER_TIMEZONE = ZoneInfo("UTC")
+        return False
+
+def initialize_client():
+    global ticktick, USER_TIMEZONE
+    try:
+        # First ensure timezone is initialized
+        ensure_timezone_initialized()
 
         # Check if we have valid credentials
         if os.getenv("TICKTICK_ACCESS_TOKEN") is None:
@@ -94,10 +115,10 @@ def _validate_task_data(task_data: Dict[str, Any], task_index: int) -> Optional[
     if 'project_id' not in task_data or not task_data['project_id']:
         return f"Task {task_index + 1}: 'project_id' is required and cannot be empty"
 
-    # Validate priority if provided
-    priority = task_data.get('priority')
-    if priority is not None and priority not in [0, 1, 3, 5]:
-        return f"Task {task_index + 1}: Invalid priority {priority}. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)"
+    # Validate priority_x if provided
+    priority_x = task_data.get('priority_x')
+    if priority_x is not None and priority_x not in [0, 1, 3, 5]:
+        return f"Task {task_index + 1}: Invalid priority_x {priority_x}. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)"
 
     # Validate dates if provided
     for date_field in ['start_date', 'due_date']:
@@ -305,34 +326,34 @@ async def create_task(
     checklist_items: List[str] = None,
     start_date: str = None,
     due_date: str = None,
-    priority: int = 0
+    priority_x: int = 0
 ) -> str:
     """
     Create a new task in TickTick.
 
     Args:
-        title: Task title
-        project_id: ID of the project to add the task to
-        description: Task description (optional). For TEXT tasks, this is stored as content. For CHECKLIST tasks, this is stored as desc.
-        kind: Task kind - either 'TEXT' or 'CHECKLIST' (optional, defaults to 'TEXT')
-        checklist_items: List of checklist item titles (optional, only used for CHECKLIST tasks)
-        start_date: Start date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
-        due_date: Due date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
-        priority: Priority level as integer (0: None, 1: Low, 3: Medium, 5: High) (optional)
+        title: Task title (string, required)
+        project_id: ID of the project to add the task to (string, required)
+        description: Task description (string, optional). For TEXT tasks, this is stored as content. For CHECKLIST tasks, this is stored as desc.
+        kind: Task kind - either 'TEXT' or 'CHECKLIST' (string, optional, defaults to 'TEXT')
+        checklist_items: List of checklist item titles (list of strings, optional, only used for CHECKLIST tasks)
+        start_date: Start date in ISO format (string: YYYY-MM-DDTHH:MM:SS or with timezone, optional). If no timezone is specified, it is assumed to be in your local timezone
+        due_date: Due date in ISO format (string: YYYY-MM-DDTHH:MM:SS or with timezone, optional). If no timezone is specified, it is assumed to be in your local timezone
+        priority_x: Priority level (integer: 0=None, 1=Low, 3=Medium, 5=High, optional, defaults to 0). Pass as a plain number like 3, not as a string
     """
     if not ticktick:
         if not initialize_client():
             return "Failed to initialize TickTick client. Please check your API credentials."
 
-    # Convert priority to int if it's a string
+    # Convert priority_x to int (handles string, float, etc.)
     try:
-        priority = int(priority) if isinstance(priority, str) else priority
+        priority_x = int(priority_x)
     except (ValueError, TypeError):
-        return f"Invalid priority value: {priority}. Must be an integer (0, 1, 3, or 5)."
+        return f"Invalid priority_x value: {priority_x}. Must be an integer (0, 1, 3, or 5)."
 
-    # Validate priority
-    if priority not in [0, 1, 3, 5]:
-        return "Invalid priority. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)."
+    # Validate priority_x
+    if priority_x not in [0, 1, 3, 5]:
+        return "Invalid priority_x. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)."
 
     # Validate kind
     if kind not in ['TEXT', 'CHECKLIST']:
@@ -379,7 +400,7 @@ async def create_task(
             items=items_param,
             start_date=converted_start_date,
             due_date=converted_due_date,
-            priority=priority
+            priority=priority_x
         )
 
         if 'error' in task:
@@ -398,7 +419,7 @@ async def update_task(
     checklist_items: List[str] = None,
     start_date: str = None,
     due_date: str = None,
-    priority: int = None,
+    priority_x: int = None,
     time_zone: str = None,
     is_all_day: bool = None,
     reminders: List[str] = None,
@@ -408,36 +429,36 @@ async def update_task(
     Update an existing task in TickTick.
 
     Args:
-        task_id: ID of the task to update
-        project_id: ID of the project the task belongs to
-        title: New task title (optional)
-        checklist_items: New list of checklist item titles (optional, replaces entire checklist for CHECKLIST tasks)
-        start_date: New start date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
-        due_date: New due date in ISO format (YYYY-MM-DDTHH:MM:SS or with timezone). If no timezone is specified, it is assumed to be in your local timezone (optional)
-        priority: New priority level (0: None, 1: Low, 3: Medium, 5: High) (optional)
-        time_zone: Timezone for the task (IANA format, e.g., "America/New_York"). If not provided, uses the configured timezone (optional)
-        is_all_day: Whether this is an all-day task (optional)
-        reminders: List of reminder strings (optional)
-        repeat_flag: Repeat configuration (optional)
+        task_id: ID of the task to update (string)
+        project_id: ID of the project the task belongs to (string)
+        title: New task title (string, optional)
+        checklist_items: New list of checklist item titles (list of strings, optional, replaces entire checklist for CHECKLIST tasks)
+        start_date: New start date in ISO format (string: YYYY-MM-DDTHH:MM:SS or with timezone, optional). If no timezone is specified, it is assumed to be in your local timezone
+        due_date: New due date in ISO format (string: YYYY-MM-DDTHH:MM:SS or with timezone, optional). If no timezone is specified, it is assumed to be in your local timezone
+        priority_x: New priority level (integer: 0=None, 1=Low, 3=Medium, 5=High, optional). Pass as a plain number like 3, not as a string
+        time_zone: Timezone for the task (string in IANA format, e.g., "America/New_York", optional). If not provided, uses the configured timezone
+        is_all_day: Whether this is an all-day task (boolean: true or false, optional)
+        reminders: List of reminder strings (list of strings, optional)
+        repeat_flag: Repeat configuration (string, optional)
     """
     if not ticktick:
         if not initialize_client():
             return "Failed to initialize TickTick client. Please check your API credentials."
 
-    # Convert priority to int if it's a string
-    if priority is not None:
+    # Convert priority_x to int (handles string, float, etc.)
+    if priority_x is not None:
         try:
-            priority = int(priority) if isinstance(priority, str) else priority
+            priority_x = int(priority_x)
         except (ValueError, TypeError):
-            return f"Invalid priority value: {priority}. Must be an integer (0, 1, 3, or 5)."
+            return f"Invalid priority_x value: {priority_x}. Must be an integer (0, 1, 3, or 5)."
 
-    # Validate priority if provided
-    if priority is not None and priority not in [0, 1, 3, 5]:
-        return "Invalid priority. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)."
+    # Validate priority_x if provided
+    if priority_x is not None and priority_x not in [0, 1, 3, 5]:
+        return "Invalid priority_x. Must be 0 (None), 1 (Low), 3 (Medium), or 5 (High)."
 
-    # Convert is_all_day to bool if it's a string
-    if is_all_day is not None and isinstance(is_all_day, str):
-        is_all_day = is_all_day.lower() in ('true', '1', 'yes')
+    # Convert is_all_day to bool
+    if is_all_day is not None:
+        is_all_day = _to_bool(is_all_day)
 
     try:
         # Parse and convert dates to UTC if provided
@@ -478,7 +499,7 @@ async def update_task(
             items=items_param,
             start_date=converted_start_date,
             due_date=converted_due_date,
-            priority=priority,
+            priority=priority_x,
             time_zone=task_timezone,
             is_all_day=is_all_day,
             reminders=reminders,
@@ -625,15 +646,15 @@ async def get_tasks_by_priority(priority_id: int) -> str:
     Get all tasks from TickTick by priority. Ignores closed projects.
 
     Args:
-        priority_id: Priority of tasks to retrieve {0: "None", 1: "Low", 3: "Medium", 5: "High"}
+        priority_id: Priority of tasks to retrieve (integer: 0=None, 1=Low, 3=Medium, 5=High). Pass as a plain number like 3, not as a string
     """
     if not ticktick:
         if not initialize_client():
             return "Failed to initialize TickTick client. Please check your API credentials."
 
-    # Convert priority_id to int if it's a string
+    # Convert priority_id to int (handles string, float, etc.)
     try:
-        priority_id = int(priority_id) if isinstance(priority_id, str) else priority_id
+        priority_id = int(priority_id)
     except (ValueError, TypeError):
         return f"Invalid priority_id value: {priority_id}. Must be an integer."
 
@@ -685,15 +706,15 @@ async def get_tasks_due_in_days(days: int) -> str:
     To get tasks due tomorrow, set days to 1.
 
     Args:
-        days: Number of days from today (0 = today, 1 = tomorrow, etc.)
+        days: Number of days from today (integer: 0=today, 1=tomorrow, etc.). Pass as a plain number like 0, not as a string
     """
     if not ticktick:
         if not initialize_client():
             return "Failed to initialize TickTick client. Please check your API credentials."
 
-    # Convert days to int if it's a string
+    # Convert days to int (handles string, float, etc.)
     try:
-        days = int(days) if isinstance(days, str) else days
+        days = int(days)
     except (ValueError, TypeError):
         return f"Invalid days value: {days}. Must be an integer."
 
@@ -744,16 +765,15 @@ async def search_tasks(search_term: str, include_completed: bool = False) -> str
     Search for tasks in TickTick by title, content, or subtask titles. Ignores closed projects.
 
     Args:
-        search_term: Text to search for (case-insensitive)
-        include_completed: Whether to include completed tasks in the search (default: False)
+        search_term: Text to search for (string, case-insensitive, required)
+        include_completed: Whether to include completed tasks in the search (boolean: true or false, optional, defaults to false)
     """
     if not ticktick:
         if not initialize_client():
             return "Failed to initialize TickTick client. Please check your API credentials."
 
-    # Convert include_completed to bool if it's a string
-    if isinstance(include_completed, str):
-        include_completed = include_completed.lower() in ('true', '1', 'yes')
+    if not isinstance(include_completed, bool):
+        return f"Invalid Argument! include_completed must be a boolean. Passed type: #{type(include_completed)}"
 
     if not search_term.strip():
         return "Search term cannot be empty."
@@ -781,16 +801,16 @@ async def batch_create_tasks(tasks: List[Dict[str, Any]]) -> str:
 
     Args:
         tasks: List of task dictionaries. Each task must contain:
-            - title (required): Task Name
-            - project_id (required): ID of the project for the task
-            - content (optional): Task description
-            - start_date (optional): Start date in user timezone (YYYY-MM-DDTHH:mm:ss or with timezone)
-            - due_date (optional): Due date in user timezone (YYYY-MM-DDTHH:mm:ss or with timezone)
-            - priority (optional): Priority level {0: "None", 1: "Low", 3: "Medium", 5: "High"}
+            - title (string, required): Task Name
+            - project_id (string, required): ID of the project for the task
+            - content (string, optional): Task description
+            - start_date (string, optional): Start date in user timezone (YYYY-MM-DDTHH:mm:ss or with timezone)
+            - due_date (string, optional): Due date in user timezone (YYYY-MM-DDTHH:mm:ss or with timezone)
+            - priority_x (integer, optional): Priority level (0=None, 1=Low, 3=Medium, 5=High). Pass as plain number like 3
 
     Example:
         tasks = [
-            {"title": "Example A", "project_id": "1234ABC", "priority": 5},
+            {"title": "Example A", "project_id": "1234ABC", "priority_x": 5},
             {"title": "Example B", "project_id": "1234XYZ", "content": "Description", "start_date": "2025-07-18T10:00:00", "due_date": "2025-07-19T10:00:00"}
         ]
     """
@@ -831,7 +851,7 @@ async def batch_create_tasks(tasks: List[Dict[str, Any]]) -> str:
                 content = task_data.get('content')
                 start_date = task_data.get('start_date')
                 due_date = task_data.get('due_date')
-                priority = task_data.get('priority', 0)
+                priority_x = task_data.get('priority_x', 0)
 
                 # Create the task
                 result = ticktick.create_task(
@@ -840,7 +860,7 @@ async def batch_create_tasks(tasks: List[Dict[str, Any]]) -> str:
                     content=content,
                     start_date=start_date,
                     due_date=due_date,
-                    priority=priority
+                    priority=priority_x
                 )
 
                 if 'error' in result:
@@ -879,31 +899,31 @@ async def create_subtask(
     parent_task_id: str,
     project_id: str,
     content: str = None,
-    priority: int = 0
+    priority_x: int = 0
 ) -> str:
     """
     Create a subtask for a parent task within the same project.
 
     Args:
-        subtask_title: Title of the subtask
-        parent_task_id: ID of the parent task
-        project_id: ID of the project (must be same for both parent and subtask)
-        content: Optional content/description for the subtask
-        priority: Priority level (0: None, 1: Low, 3: Medium, 5: High) (optional)
+        subtask_title: Title of the subtask (string, required)
+        parent_task_id: ID of the parent task (string, required)
+        project_id: ID of the project (string, required, must be same for both parent and subtask)
+        content: Content/description for the subtask (string, optional)
+        priority_x: Priority level (integer: 0=None, 1=Low, 3=Medium, 5=High, optional, defaults to 0). Pass as a plain number like 3, not as a string
     """
     if not ticktick:
         if not initialize_client():
             return "Failed to initialize TickTick client. Please check your API credentials."
 
-    # Convert priority to int if it's a string
+    # Convert priority_x to int (handles string, float, etc.)
     try:
-        priority = int(priority) if isinstance(priority, str) else priority
+        priority_x = int(priority_x)
     except (ValueError, TypeError):
-        return f"Invalid priority value: {priority}. Must be an integer (0, 1, 3, or 5)."
+        return f"Invalid priority_x value: {priority_x}. Must be an integer (0, 1, 3, or 5)."
 
-    # Validate priority
-    if priority not in [0, 1, 3, 5]:
-        return "Invalid priority. Must be 0 (None), 1: Low, 3: Medium, or 5 (High)."
+    # Validate priority_x
+    if priority_x not in [0, 1, 3, 5]:
+        return "Invalid priority_x. Must be 0 (None), 1: Low, 3: Medium, or 5 (High)."
 
     try:
         subtask = ticktick.create_subtask(
@@ -911,7 +931,7 @@ async def create_subtask(
             parent_task_id=parent_task_id,
             project_id=project_id,
             content=content,
-            priority=priority
+            priority=priority_x
         )
 
         if 'error' in subtask:
@@ -960,17 +980,16 @@ async def get_tasks_in_day(day: str) -> str:
         logger.error(f"Error in get_should_be_looked_at_today: {e}")
         return f"Error retrieving projects: {str(e)}"
 
-# @mcp.tool()
-# async def get_current_time_in_users_timezone() -> str:
-#     """
-#     Get the current time in the user's configured timezone.
-#     """
-#     if not ticktick:
-#         if not initialize_client():
-#             return "Failed to initialize TickTick client. Please check your API credentials."
+@mcp.tool()
+async def get_current_time_in_users_timezone() -> str:
+    """
+    Get the current time in the user's configured timezone.
+    """
+    # Only need timezone, not full client initialization
+    ensure_timezone_initialized()
     
-#     now = get_now_in_user_timezone()
-#     return f"The current time is: {now.strftime('%Y-%m-%d %H:%M:%S %Z%z')}"
+    now = get_now_in_user_timezone()
+    return f"The current time is: {now.strftime('%Y-%m-%d %H:%M:%S %Z%z')}"
 
 @mcp.tool()
 async def update_description(task_id: str, project_id: str, description: str, kind: str) -> str:
@@ -1001,13 +1020,16 @@ async def update_description(task_id: str, project_id: str, description: str, ki
     return str(task)
 
 @mcp.tool()
-async def change_to_checklist(task_id: str, project_id: str) -> str:
+async def change_to_checklist(task_id: str, project_id: str, first_checklist_item: str) -> str:
     """
     Change a TEXT task to a CHECKLIST task in TickTick. The content of the TEXT task will be stored as the desc of the CHECKLIST task.
+    
+    Note: TickTick requires at least one checklist item when converting to CHECKLIST type, so you must provide the first item.
 
     Args:
-        task_id: ID of the task to update
-        project_id: ID of the project the task belongs to
+        task_id: ID of the task to update (string, required)
+        project_id: ID of the project the task belongs to (string, required)
+        first_checklist_item: Title of the first checklist item (string, required). TickTick requires at least one item when converting to CHECKLIST.
     """
 
     if not ticktick:
@@ -1018,7 +1040,16 @@ async def change_to_checklist(task_id: str, project_id: str) -> str:
     if 'error' in task:
         return f"Error fetching task: {task['error']}"
     
-    task = Task.from_dict(ticktick.update_task(task_id, project_id, desc=task.get('content', ''), kind='CHECKLIST'))
+    # Move content to desc, clear content, and add the first checklist item
+    # TickTick requires at least one item when converting to CHECKLIST
+    task = Task.from_dict(ticktick.update_task(
+        task_id, 
+        project_id, 
+        desc=task.get('content', ''), 
+        content='',  # Clear content field
+        kind='CHECKLIST',
+        items=[{"title": first_checklist_item, "status": 0}]  # First checklist item (required for conversion)
+    ))
     return str(task)
 
 @mcp.tool()

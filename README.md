@@ -221,13 +221,13 @@ Once connected, you'll see the TickTick MCP server tools available in Claude, in
 | `get_project` | Get details about a specific project | `project_id` |
 | `get_project_tasks` | List all tasks in a project | `project_id` |
 | `get_task` | Get details about a specific task | `project_id`, `task_id` |
-| `create_task` | Create a new task | `title`, `project_id`, `description` (optional), `kind` (optional), `checklist_items` (optional), `start_date` (optional), `due_date` (optional), `priority` (optional) |
-| `update_task` | Update an existing task | `task_id`, `project_id`, `title` (optional), `checklist_items` (optional), `start_date` (optional), `due_date` (optional), `priority` (optional), `time_zone` (optional), `is_all_day` (optional), `reminders` (optional), `repeat_flag` (optional) |
+| `create_task` | Create a new task | `title`, `project_id`, `description` (optional), `kind` (optional), `checklist_items` (optional), `start_date` (optional), `due_date` (optional), `priority_x` (optional) |
+| `update_task` | Update an existing task | `task_id`, `project_id`, `title` (optional), `checklist_items` (optional), `start_date` (optional), `due_date` (optional), `priority_x` (optional), `time_zone` (optional), `is_all_day` (optional), `reminders` (optional), `repeat_flag` (optional) |
 | `complete_task` | Mark a task as complete | `project_id`, `task_id` |
 | `delete_task` | Delete a task | `project_id`, `task_id` |
 | `create_project` | Create a new project | `name`, `color` (optional), `view_mode` (optional) |
 | `delete_project` | Delete a project | `project_id` |
-| `create_subtask` | Create a subtask for a parent task | `subtask_title`, `parent_task_id`, `project_id`, `content` (optional), `priority` (optional) |
+| `create_subtask` | Create a subtask for a parent task | `subtask_title`, `parent_task_id`, `project_id`, `content` (optional), `priority_x` (optional) |
 | `update_description` | Update only the description of a task | `task_id`, `project_id`, `description`, `kind` |
 | `change_to_checklist` | Change a TEXT task to a CHECKLIST task | `task_id`, `project_id` |
 | `add_checklist_item` | Add a checklist item to a CHECKLIST task | `task_id`, `project_id`, `checklist_item`, `start_date` (optional) |
